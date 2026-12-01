@@ -20,7 +20,8 @@ endif()
 set( APPLICATION_CONFIG_NAME "${APPLICATION_EXECUTABLE}" )
 set( APPLICATION_DOMAIN     "pimhub.app.br" )
 set( APPLICATION_VENDOR     "PIMHub LTDA" )
-set( APPLICATION_UPDATE_URL "" CACHE STRING "URL for updater" )
+# PIMDrive: o atualizador fica desligado (BUILD_UPDATER OFF), mas o codigo precisa do endereco definido
+set( APPLICATION_UPDATE_URL "https://pimhub.app.br/pimdrive/atualizacao/" CACHE STRING "URL for updater" )
 set(APPLICATION_SPARKLE_PUBLIC_ED_KEY "c3RcfDWDayvsYSZW8FhZN1UOJhvPVN30zleb4zOqbtU=" CACHE STRING "Base64-encoded Sparkle EdDSA public key for macOS updates")
 set( APPLICATION_HELP_URL   "https://pimhub.app.br/" CACHE STRING "URL for the help menu" )
 
