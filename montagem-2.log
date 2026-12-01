@@ -1,0 +1,596 @@
+"***** Build started. (build.bat)"
+"* BUILD_TYPE=RelWithDebInfo"
+"* BUILD_TARGETS=Win64"
+"***** build desktop."
+"**** build desktop for Win64 (build-desktop.bat)."
+"*** Build: desktop (single-build-desktop.bat)"
+"* APP_NAME=PIMDrive"
+"* USE_BRANDING=1"
+"* BUILD_TYPE=RelWithDebInfo"
+"* BUILD_ARCH=Win64"
+"* CMAKE_GENERATOR=Ninja"
+"* CMAKE_EXTRA_FLAGS_DESKTOP="
+"* PROJECT_PATH=C:/PIMDrive"
+"* QT_PREFIX=D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl"
+"* QT_PATH=D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl"
+"* QT_BIN_PATH=D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\bin"
+"* VCINSTALLDIR=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC"
+"* Png2Ico_EXECUTABLE=C:/PIMDrive/tools/png2ico.exe"
+"* Build date 20261201"
+"* VERSION_SUFFIX "
+"* TAG master"
+"* PULL_DESKTOP 0"
+"* CHECKOUT_DESKTOP 0"
+"* BUILD_UPDATER OFF"
+"* BUILD_INSTALLER_MSI 1"
+"* DESKTOP_REPO_PATH=D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\.."
+"* MY_REPO=D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\.."
+"* MY_BUILD_PATH=D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\..\build"
+"* MY_INSTALL_PATH=C:/PIMDrive/install/RelWithDebInfo/Win64"
+"* MY_QT_DEPLOYMENT_PATH=C:/PIMDrive/install/RelWithDebInfo/Win64/qt-libs"
+"* WIX_SDK_PATH=C:/Program Files (x86)/WiX Toolset v3.14/SDK/VS2017"
+"* PATH=D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\bin;D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\dev-utils\bin;C:\Users\runneradmin\AppData\Roaming\Python\Python312\Scripts;C:\hostedtoolcache\windows\Python\3.12.10\x64\Scripts;C:\hostedtoolcache\windows\Python\3.12.10\x64;C:\Program Files\MongoDB\Server\7.0\bin;C:\aliyun-cli;C:\vcpkg;C:\Program Files (x86)\NSIS\;C:\tools\zstd;C:\Program Files\Mercurial\;C:\hostedtoolcache\windows\stack\3.11.1\x64;C:\cabal\bin;C:\\ghcup\bin;C:\mingw64\bin;C:\Program Files\dotnet;C:\Program Files\MySQL\MySQL Server 8.4\bin;C:\Program Files\R\R-4.6.2\bin\x64;C:\SeleniumWebDrivers\GeckoDriver;C:\SeleniumWebDrivers\EdgeDriver\;C:\SeleniumWebDrivers\ChromeDriver;C:\Program Files (x86)\sbt\bin;C:\Program Files (x86)\GitHub CLI;C:\Program Files\Git\bin;C:\Program Files (x86)\pipx_bin;C:\npm\prefix;C:\hostedtoolcache\windows\go\1.26.11\x64\bin;C:\hostedtoolcache\windows\Python\3.12.10\x64\Scripts;C:\hostedtoolcache\windows\Python\3.12.10\x64;C:\hostedtoolcache\windows\Ruby\3.3.14\x64\bin;C:\Program Files\OpenSSL\bin;C:\tools\kotlinc\bin;C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\8.0.512-9\x64\bin;C:\Program Files\ImageMagick-7.1.2-Q16-HDRI;C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin;C:\ProgramData\kind;C:\ProgramData\Chocolatey\bin;C:\Windows\system32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\System32\OpenSSH\;C:\Program Files\dotnet\;C:\Program Files\PowerShell\7\;C:\Program Files\Microsoft\Web Platform Installer\;C:\Program Files\TortoiseSVN\bin;C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\;C:\Program Files\Microsoft SQL Server\150\Tools\Binn\;C:\Program Files (x86)\Windows Kits\10\Windows Performance Toolkit\;C:\Program Files (x86)\WiX Toolset v3.14\bin;C:\Program Files\Microsoft SQL Server\130\DTS\Binn\;C:\Program Files\Microsoft SQL Server\140\DTS\Binn\;C:\Program Files\Microsoft SQL Server\150\DTS\Binn\;C:\Program Files\Microsoft SQL Server\160\DTS\Binn\;C:\Program Files\Microsoft SQL Server\170\DTS\Binn\;C:\Strawberry\c\bin;C:\Strawberry\perl\site\bin;C:\Strawberry\perl\bin;C:\ProgramData\chocolatey\lib\pulumi\tools\Pulumi\bin;C:\Program Files\CMake\bin;C:\ProgramData\chocolatey\lib\maven\apache-maven-3.9.16\bin;C:\Program Files\Microsoft Service Fabric\bin\Fabric\Fabric.Code;C:\Program Files\Microsoft SDKs\Service Fabric\Tools\ServiceFabricLocalClusterManager;C:\Program Files\nodejs\;C:\Program Files\Git\cmd;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\usr\bin;C:\Program Files\GitHub CLI\;c:\tools\php;C:\Program Files (x86)\sbt\bin;C:\Program Files\Amazon\AWSCLIV2\;C:\Program Files\Amazon\SessionManagerPlugin\bin\;C:\Program Files\Amazon\AWSSAMCLI\bin\;C:\Program Files\Microsoft SQL Server\130\Tools\Binn\;C:\Program Files\mongosh\;C:\Program Files\LLVM\bin;C:\Program Files (x86)\LLVM\bin;C:\Users\runneradmin\.dotnet\tools;C:\Users\runneradmin\.cargo\bin;C:\Users\runneradmin\AppData\Local\Microsoft\WindowsApps"
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.14.45
+** Copyright (c) 2025 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+"* Remove old installation files C:/PIMDrive/install/RelWithDebInfo/Win64 from previous build."
+"* Remove old dependencies files C:/PIMDrive/install/RelWithDebInfo/Win64/qt-libs from previous build."
+"* Remove D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\..\build from previous build."
+"* Create desktop build directory"
+"* save git HEAD commit hash from repo D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\../."
+"* Run cmake with CMAKE_INSTALL_PREFIX and CMAKE_BUILD_TYPE set at D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\..\build."
+"cmake "-GNinja" -S "D:\a\pimdrive\pimdrive\admin\win\scripts\..\..\.." -DMIRALL_VERSION_SUFFIX="" -DBUILD_TESTING="OFF" -DWITH_CRASHREPORTER="OFF" -DBUILD_UPDATER="OFF" -DBUILD_WIN_MSI="1" -DMIRALL_VERSION_BUILD="20261201" -DCMAKE_INSTALL_PREFIX="C:/PIMDrive/install/RelWithDebInfo/Win64" -DCMAKE_BUILD_TYPE="RelWithDebInfo" -DCMAKE_PREFIX_PATH="D:\a\pimdrive\pimdrive\windows-msvc2022_64-cl"  -DWIX_SDK_PATH="C:/Program Files (x86)/WiX Toolset v3.14/SDK/VS2017""
+-- The C compiler identification is MSVC 19.44.35230.0
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found Python3: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/bin/python3.exe (found version "3.11.11") found components: Interpreter
+Installing in C:/PIMDrive/install/RelWithDebInfo/Win64. Run D:/a/pimdrive/pimdrive/build/prefix.sh to set the environment for client.
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found WrapAtomic: TRUE
+-- Found clang-format version 20
+-- Build of crashreporter disabled.
+-- GIT_SHA1 518a92e77599915b79027aa96ea438451b54a63d
+Compiling without updater
+-- Found OpenSSL: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/lib/libcrypto.lib (found suitable version "3.6.5", minimum required is "1.1")
+-- Found PkgConfig: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/bin/pkg-config.exe (found version "2.5.1")
+-- Checking for module 'libp11'
+--   Found libp11, version 0.4.21
+-- Found ZLIB: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/lib/zlib1.lib (found version "1.3.2")
+-- Found SQLite3: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/include (found suitable version "3.53.2", minimum required is "3.9.0")
+-- Using Qt 6.11.2 (D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/bin/qmake.exe)
+-- Looking for argp.h
+-- Looking for argp.h - not found
+-- Looking for nanosleep in rt
+-- Looking for nanosleep in rt - not found
+-- Looking for argp_parse in argp
+-- Looking for argp_parse in argp - not found
+-- Looking for utimes
+-- Looking for utimes - not found
+-- Looking for lstat
+-- Looking for lstat - not found
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR
+-- Performing Test COMPILER_HAS_DEPRECATED_ATTR - Failed
+-- Performing Test COMPILER_HAS_DEPRECATED
+-- Performing Test COMPILER_HAS_DEPRECATED - Success
+-- HAS_CLOCK_CAST: TRUE
+list of plugins suffix;cfapi;xattr;openvfs
+discovery suffix
+D:/a/pimdrive/pimdrive/src/libsync/vfs/suffix
+D:/a/pimdrive/pimdrive/src/libsync/vfs/suffix suffix
+-- Added vfsPlugin without tests: suffix
+discovery cfapi
+D:/a/pimdrive/pimdrive/src/libsync/vfs/cfapi
+D:/a/pimdrive/pimdrive/src/libsync/vfs/cfapi cfapi
+-- not found icons_at_40px D:/a/pimdrive/pimdrive/theme/cfapishellext_custom_states/40-0-locked.png
+-- Found IcoTool: D:/a/pimdrive/pimdrive/windows-msvc2022_64-cl/dev-utils/bin/icotool.exe
+-- not found icons_at_40px D:/a/pimdrive/pimdrive/theme/cfapishellext_custom_states/40-1-shared.png
+CUSTOM_STATE_ICON_LOCKED_OUT: ;D:/a/pimdrive/pimdrive/build/src/libsync/vfs/cfapi/shellext/0-locked.rc
+CUSTOM_STATE_ICON_SHARED_OUT: ;D:/a/pimdrive/pimdrive/build/src/libsync/vfs/cfapi/shellext/1-shared.rc
+Setting WindowsSdkDir from ENV{WindowsSdkDir
+WindowsSdkLatest has been set to: 10.0.26100.0
+WindowsFoundationContractVersion has been set to: 4.0.0.0
+WindowsStorageProviderCloudFilesContractVersion has been set to: 7.0.0.0
+WindowsSdkDir has been set to: C:\Program Files (x86)\Windows Kits\10
+WindowsSdkList has been set to: 10.0.14393.0;10.0.15063.0;10.0.16299.0;10.0.17134.0;10.0.17763.0;10.0.19041.0;10.0.22621.0;10.0.26100.0
+WindowsSdkLatest has been set to: 10.0.26100.0
+cppWinRtExe: C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\cppwinrt.exe
+midlExe: C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\midl.exe
+CUSTOM_STATE_ICON_LOCKED_OUT: ;D:/a/pimdrive/pimdrive/build/src/libsync/vfs/cfapi/shellext/0-locked.rc
+CUSTOM_STATE_ICON_SHARED_OUT: ;D:/a/pimdrive/pimdrive/build/src/libsync/vfs/cfapi/shellext/1-shared.rc
+Adding D:/a/pimdrive/pimdrive/build/src/libsync/vfs/cfapi/shellext/CfApiShellExtensions.rc...
+-- Added vfsPlugin without tests: cfapi
+discovery xattr
+D:/a/pimdrive/pimdrive/src/libsync/vfs/xattr
+D:/a/pimdrive/pimdrive/src/libsync/vfs/xattr xattr
+-- Added vfsPlugin without tests: xattr
+discovery openvfs
+D:/a/pimdrive/pimdrive/src/libsync/vfs/openvfs
+D:/a/pimdrive/pimdrive/src/libsync/vfs/openvfs openvfs
+-- Added vfsPlugin without tests: openvfs
+CMake Warning at src/gui/CMakeLists.txt:9 (find_package):
+  By not providing "FindKF6GuiAddons.cmake" in CMAKE_MODULE_PATH this project
+  has asked CMake to find a package configuration file provided by
+  "KF6GuiAddons", but CMake did not find one.
+
+  Could not find a package configuration file provided by "KF6GuiAddons" with
+  any of the following names:
+
+    KF6GuiAddonsConfig.cmake
+    kf6guiaddons-config.cmake
+
+  Add the installation prefix of "KF6GuiAddons" to CMAKE_PREFIX_PATH or set
+  "KF6GuiAddons_DIR" to a directory containing one of the above files.  If
+  "KF6GuiAddons" provides a separate development package or SDK, be sure it
+  has been installed.
+
+
+Generating state icons from SVG in path: D:/a/pimdrive/pimdrive/theme/colored/
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+Generating state icons from SVG in path: D:/a/pimdrive/pimdrive/theme/black/
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-info-16.png
+-- Generate state-info-32.png
+-- Generate state-info-64.png
+-- Generate state-info-128.png
+-- Generate state-info-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-info-16.png
+-- Generate state-info-32.png
+-- Generate state-info-64.png
+-- Generate state-info-128.png
+-- Generate state-info-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+Generating state icons from SVG in path: D:/a/pimdrive/pimdrive/theme/white/
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-info-16.png
+-- Generate state-info-32.png
+-- Generate state-info-64.png
+-- Generate state-info-128.png
+-- Generate state-info-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+-- Generate state-error-16.png
+-- Generate state-error-32.png
+-- Generate state-error-64.png
+-- Generate state-error-128.png
+-- Generate state-error-256.png
+-- Generate state-info-16.png
+-- Generate state-info-32.png
+-- Generate state-info-64.png
+-- Generate state-info-128.png
+-- Generate state-info-256.png
+-- Generate state-offline-16.png
+-- Generate state-offline-32.png
+-- Generate state-offline-64.png
+-- Generate state-offline-128.png
+-- Generate state-offline-256.png
+-- Generate state-ok-16.png
+-- Generate state-ok-32.png
+-- Generate state-ok-64.png
+-- Generate state-ok-128.png
+-- Generate state-ok-256.png
+-- Generate state-pause-16.png
+-- Generate state-pause-32.png
+-- Generate state-pause-64.png
+-- Generate state-pause-128.png
+-- Generate state-pause-256.png
+-- Generate state-sync-16.png
+-- Generate state-sync-32.png
+-- Generate state-sync-64.png
+-- Generate state-sync-128.png
+-- Generate state-sync-256.png
+-- Generate state-warning-16.png
+-- Generate state-warning-32.png
+-- Generate state-warning-64.png
+-- Generate state-warning-128.png
+-- Generate state-warning-256.png
+-- Generate 70-PIMDrive-w10startmenu.png
+-- Generate 150-PIMDrive-w10startmenu.png
+-- Generate 16-PIMDrive-icon.png
+-- Generate 20-PIMDrive-icon.png
+-- Generate 24-PIMDrive-icon.png
+-- Generate 32-PIMDrive-icon.png
+-- Generate 40-PIMDrive-icon.png
+-- Generate 48-PIMDrive-icon.png
+-- Generate 64-PIMDrive-icon.png
+-- Generate 128-PIMDrive-icon.png
+-- Generate 256-PIMDrive-icon.png
+-- Generate 512-PIMDrive-icon.png
+-- Generate 1024-PIMDrive-icon.png
+-- not found icons_at_20px D:/a/pimdrive/pimdrive/theme/colored/20-PIMDrive-icon.png
+-- not found icons_at_40px D:/a/pimdrive/pimdrive/theme/colored/40-PIMDrive-icon.png
+-- WiX Toolset SDK path: C:\Program Files (x86)\WiX Toolset v3.14\/SDK/VS2017
+-- The following OPTIONAL packages have been found:
+
+ * Python3
+ * Qt6Qml
+ * Git
+ * Qt6WidgetsTools (required version >= 6.11.2)
+ * Qt6GuiTools (required version >= 6.11.2)
+ * Qt6QmlTools (required version >= 6.11.2)
+ * Qt6QuickTools (required version >= 6.11.2)
+ * Qt6WebSockets
+ * Qt6Sql
+ * Qt6Svg
+ * Qt6QuickControls2
+ * Qt6CoreTools (required version >= 6.11.2)
+ * Qt6LinguistTools (required version >= 6.5.0)
+ * IcoTool, Executable that converts a collection of PNG files into a Windows icon file, <https://www.nongnu.org/icoutils/>
+
+-- The following REQUIRED packages have been found:
+
+ * ECM (required version >= 6.0.0), Extra CMake Modules., <https://invent.kde.org/frameworks/extra-cmake-modules>
+ * OpenSSL (required version >= 1.1)
+ * PkgConfig
+ * ZLIB
+ * SQLite3 (required version >= 3.9.0)
+ * KDSingleApplication-qt6
+ * Qt6Network (required version >= 6.5.0), Qt6 Network component.
+ * Qt6Xml (required version >= 6.5.0), Qt6 Xml component.
+ * Qt6Concurrent (required version >= 6.5.0), Qt6 Concurrent component.
+ * Qt6QuickWidgets (required version >= 6.5.0), Qt6 QuickWidgets component.
+ * Qt6Core5Compat (required version >= 6.5.0), Qt6 Core5Compat component.
+ * Qt6Keychain
+ * Qt6Core (required version >= 6.10.0), Qt6 Core component.
+ * KF6Archive
+ * Qt6 (required version >= 6.5.0)
+
+-- The following OPTIONAL packages have not been found:
+
+ * Qt6QmlCompilerPlusPrivateTools (required version >= 6.11.2)
+ * OpenVFS (required version >= 0.1.0), A Virtual Filesystem Layer for cloud storages for the free desktop, <https://github.com/opencloud-eu/openvfs/>
+ * KF6GuiAddons
+
+-- Configuring done (279.1s)
+-- Generating done (0.5s)
+-- Build files have been written to: D:/a/pimdrive/pimdrive/build
+"* Run cmake to compile and install."
+[0/2] Re-checking globbed directories...
+[1/538] Copying nextcloudGuiSharing qml sources into build dir
+[2/538] Copying nextcloudGuiSearch qml sources into build dir
+[3/538] Copying nextcloudGuiSearch qml resources into build dir
+[4/538] Copying nextcloudGuiSharing qml resources into build dir
+[5/538] Populating .qmlls.ini file at D:/a/pimdrive/pimdrive/build/.qt/.qmlls.build.ini
+[6/538] Building CXX object src\gui\search\CMakeFiles\nextcloudGuiSearch_resources_1.dir\.qt\rcc\qrc_qmake_com_nextcloud_desktopclient_search_init.cpp.obj
+[7/538] Automatic MOC for target nextcloudGuiSearchplugin_init
+[8/538] Automatic MOC for target nextcloudGuiSharingplugin_init
+[9/538] Building CXX object src\gui\search\CMakeFiles\nextcloudGuiSearch_resources_2.dir\.qt\rcc\qrc_nextcloudGuiSearch_raw_qml_0_init.cpp.obj
+[10/538] Building CXX object src\gui\sharing\CMakeFiles\nextcloudGuiSharing_resources_1.dir\.qt\rcc\qrc_qmake_com_nextcloud_desktopclient_sharing_init.cpp.obj
+[11/538] Running AUTOMOC file extraction for target nextcloudGuiSharingplugin_init
+[12/538] Running AUTOMOC file extraction for target nextcloudGuiSearchplugin_init
+[13/538] Building CXX object src\gui\sharing\CMakeFiles\nextcloudGuiSharing_resources_2.dir\.qt\rcc\qrc_nextcloudGuiSharing_raw_qml_0_init.cpp.obj
+[14/538] Running moc --collect-json for target nextcloudGuiSharingplugin_init
+[15/538] Checking QML window close shortcuts
+[16/538] Running moc --collect-json for target nextcloudGuiSearchplugin_init
+[17/538] Building CXX object src\gui\sharing\CMakeFiles\nextcloudGuiSharingplugin_init.dir\nextcloudGuiSharingplugin_init_autogen\mocs_compilation.cpp.obj
+[18/538] Building CXX object src\gui\search\CMakeFiles\nextcloudGuiSearchplugin_init.dir\nextcloudGuiSearchplugin_init_autogen\mocs_compilation.cpp.obj
+[19/538] Automatic MOC for target NCToolsShared
+[20/538] Automatic MOC for target NCUtil
+[21/538] Automatic MOC for target nextcloud_csync
+[22/538] Building CXX object admin\win\tools\NCToolsShared\CMakeFiles\NCToolsShared.dir\NCToolsShared_autogen\mocs_compilation.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[23/538] Creating generated files from customstateprovider.idl
+Microsoft (R) 32b/64b MIDLRT Compiler Engine Version 10.00.0231  
+Copyright (c) Microsoft Corporation. All rights reserved.
+64 bit MIDLRT Processing D:\a\pimdrive\pimdrive\src\libsync\vfs\cfapi\shellext\customstateprovider.idl
+customstateprovider.idl
+64 bit MIDLRT Processing C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt\winrtbase.idl
+winrtbase.idl
+64 bit MIDLRT Processing C:\Program Files (x86)\Windows Kits\10\\include\10.0.26100.0\\winrt\midlbase.idl
+midlbase.idl
+Processing WinMD c:\program files (x86)\windows kits\10\references\10.0.26100.0\windows.foundation.foundationcontract\4.0.0.0\windows.foundation.foundationcontract.winmd
+Processing WinMD c:\program files (x86)\windows kits\10\references\10.0.26100.0\windows.storage.provider.cloudfilescontract\7.0.0.0\windows.storage.provider.cloudfilescontract.winmd
+ tool:  C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\cppwinrt.exe
+ ver:   2.0.250303.5
+ in:    D:\a\pimdrive\pimdrive\build\src\libsync\vfs\cfapi\shellext\Generated\CustomStateProvider.winmd
+ ref:   C:\Program Files (x86)\Windows Kits\10\UnionMetadata\10.0.26100.0\Windows.winmd
+ out:   D:\a\pimdrive\pimdrive\build\src\libsync\vfs\cfapi\shellext\Generated\
+ cout:  D:\a\pimdrive\pimdrive\build\src\libsync\vfs\cfapi\shellext\Generated\
+ time:  544ms
+[24/538] Building CXX object admin\win\tools\NCToolsShared\CMakeFiles\NCToolsShared.dir\utility_win.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[25/538] Building CXX object src\gui\sharing\CMakeFiles\nextcloudGuiSharingplugin_init.dir\nextcloudGuiSharingplugin_init.cpp.obj
+[26/538] Building CXX object src\gui\search\CMakeFiles\nextcloudGuiSearchplugin_init.dir\nextcloudGuiSearchplugin_init.cpp.obj
+[27/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\checksums.cpp.obj
+[28/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\checksumcalculator.cpp.obj
+[29/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\nextcloud_csync_autogen\mocs_compilation.cpp.obj
+[30/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\preparedsqlquerymanager.cpp.obj
+[31/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\ownsql.cpp.obj
+[32/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\filesystembase.cpp.obj
+[33/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\syncjournalfilerecord.cpp.obj
+[34/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\utility.cpp.obj
+[35/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\remotepermissions.cpp.obj
+[36/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\path.cpp.obj
+[37/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\pinstate.cpp.obj
+[38/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\vfs.cpp.obj
+[39/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\plugin.cpp.obj
+[40/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\syncjournaldb.cpp.obj
+[41/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\syncitemenums.cpp.obj
+[42/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\syncfilestatus.cpp.obj
+[43/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\__\common\utility_win.cpp.obj
+D:\a\pimdrive\pimdrive\src\common\utility_win.cpp(144): warning C4834: discarding return value of function with [[nodiscard]] attribute
+[44/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\csync.cpp.obj
+[45/538] Building CXX object shell_integration\windows\NCUtil\CMakeFiles\NCUtil.dir\NCUtil_autogen\mocs_compilation.cpp.obj
+[46/538] Building RC object src\csync\CMakeFiles\nextcloud_csync.dir\nextcloud_csync_version.rc.res
+[47/538] Building CXX object admin\win\tools\NCToolsShared\CMakeFiles\NCToolsShared.dir\SimpleNamedMutex.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[48/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\std\c_time.cpp.obj
+[49/538] Building CXX object shell_integration\windows\NCUtil\CMakeFiles\NCUtil.dir\CommunicationSocket.cpp.obj
+[50/538] Building CXX object shell_integration\windows\NCUtil\CMakeFiles\NCUtil.dir\StringUtil.cpp.obj
+[51/538] Building RC object shell_integration\windows\NCUtil\CMakeFiles\NCUtil.dir\NCUtil.rc.res
+[52/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\csync_exclude.cpp.obj
+[53/538] Building CXX object src\csync\CMakeFiles\nextcloud_csync.dir\vio\csync_vio_local_win.cpp.obj
+[54/538] Linking CXX static library lib\NCToolsShared.lib
+[55/538] Automatic MOC for target NCMsiHelper64
+[56/538] Building CXX object admin\win\tools\NCMsiHelper\CMakeFiles\NCMsiHelper64.dir\NCMsiHelper64_autogen\mocs_compilation.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[57/538] Building CXX object shell_integration\windows\NCUtil\CMakeFiles\NCUtil.dir\RemotePathChecker.cpp.obj
+C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\memory(3947): warning C4996: 'std::atomic_load_explicit': warning STL4029: std::atomic_*() overloads for shared_ptr are deprecated in C++20. The shared_ptr specialization of std::atomic provides superior functionality. You can define _SILENCE_CXX20_OLD_SHARED_PTR_ATOMIC_SUPPORT_DEPRECATION_WARNING or _SILENCE_ALL_CXX20_DEPRECATION_WARNINGS to suppress this warning.
+C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\memory(3947): note: the template instantiation context (the oldest one first) is
+D:\a\pimdrive\pimdrive\shell_integration\windows\NCUtil\RemotePathChecker.cpp(68): note: see reference to function template instantiation 'std::shared_ptr<const std::vector<std::wstring,std::allocator<std::wstring>>> std::atomic_load<const std::vector<std::wstring,std::allocator<std::wstring>>>(const std::shared_ptr<const std::vector<std::wstring,std::allocator<std::wstring>>> *)' being compiled
+C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\memory(3961): warning C4996: 'std::atomic_store_explicit': warning STL4029: std::atomic_*() overloads for shared_ptr are deprecated in C++20. The shared_ptr specialization of std::atomic provides superior functionality. You can define _SILENCE_CXX20_OLD_SHARED_PTR_ATOMIC_SUPPORT_DEPRECATION_WARNING or _SILENCE_ALL_CXX20_DEPRECATION_WARNINGS to suppress this warning.
+C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC\14.44.35207\include\memory(3961): note: the template instantiation context (the oldest one first) is
+D:\a\pimdrive\pimdrive\shell_integration\windows\NCUtil\RemotePathChecker.cpp(71): note: see reference to function template instantiation 'void std::atomic_store<const std::vector<std::wstring,std::allocator<std::wstring>>>(std::shared_ptr<const std::vector<std::wstring,std::allocator<std::wstring>>> *,std::shared_ptr<const std::vector<std::wstring,std::allocator<std::wstring>>>)' being compiled
+[58/538] Linking CXX static library lib\NCUtil.lib
+[59/538] Automatic MOC for target NCOverlays
+[60/538] Building CXX object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\NCOverlays_autogen\mocs_compilation.cpp.obj
+[61/538] Automatic MOC for target NCContextMenu
+[62/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCContextMenu_autogen\mocs_compilation.cpp.obj
+[63/538] Building CXX object admin\win\tools\NCMsiHelper\CMakeFiles\NCMsiHelper64.dir\LogResult.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[64/538] Building CXX object admin\win\tools\NCMsiHelper\CMakeFiles\NCMsiHelper64.dir\CustomAction.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[65/538] Building CXX object admin\win\tools\NCMsiHelper\CMakeFiles\NCMsiHelper64.dir\NCMsiHelper.cpp.obj
+cl : Command line warning D9025 : overriding '/O1' with '/O2'
+[66/538] Building CXX object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\DllMain.cpp.obj
+[67/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\dllmain.cpp.obj
+[68/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCContextMenuRegHandler.cpp.obj
+[69/538] Building RC object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCContextMenu.rc.res
+[70/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCContextMenu.cpp.obj
+[71/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCContextMenuFactory.cpp.obj
+[72/538] Linking CXX shared library bin\pimdrive_csync.dll
+[73/538] Building RC object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\NCOverlay.rc.res
+[74/538] Building CXX object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\NCOverlayFactory.cpp.obj
+[75/538] Building CXX object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\NCOverlay.cpp.obj
+[76/538] Building CXX object shell_integration\windows\NCContextMenu\CMakeFiles\NCContextMenu.dir\NCClientInterface.cpp.obj
+[77/538] Automatic MOC for target CfApiShellExtensions
+[78/538] Generating 1-shared.ico
+[79/538] Generating 0-locked.ico
+[80/538] Generating CfApiShellExtensions.rc
+[81/538] Building CXX object shell_integration\windows\NCOverlays\CMakeFiles\NCOverlays.dir\NCOverlayRegistrationHandler.cpp.obj
+[82/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\CfApiShellExtensions_autogen\mocs_compilation.cpp.obj
+[83/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\cfapishellintegrationclassfactory.cpp.obj
+[84/538] Linking CXX shared module bin\NCContextMenu.dll
+[85/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\customstateprovideripc.cpp.obj
+[86/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\ipccommon.cpp.obj
+[87/538] Linking CXX shared module bin\NCMsiHelper64.dll
+[88/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\thumbnailprovider.cpp.obj
+[89/538] Building RC object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\CfApiShellIntegration.rc.res
+[90/538] Building RC object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\CfApiShellExtensions.rc.res
+[91/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\thumbnailprovideripc.cpp.obj
+[92/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\__\__\__\__\common\shellextensionutils.cpp.obj
+[93/538] Linking CXX shared module bin\NCOverlays.dll
+[94/538] Automatic MOC for target nextcloudsync
+[95/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\dllmain.cpp.obj
+[96/538] Building CXX object src\libsync\vfs\cfapi\shellext\CMakeFiles\CfApiShellExtensions.dir\customstateprovider.cpp.obj
+[97/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\pushnotifications.cpp.obj
+[98/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\wordlist.cpp.obj
+[99/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\account.cpp.obj
+[100/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\capabilities.cpp.obj
+[101/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\bandwidthmanager.cpp.obj
+[102/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\clientproxy.cpp.obj
+[103/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\clientstatusreporting.cpp.obj
+[104/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\clientstatusreportingcommon.cpp.obj
+[105/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\nextcloudsync_autogen\mocs_compilation.cpp.obj
+D:\a\pimdrive\pimdrive\build\src\libsync\nextcloudsync_autogen\EWIEGA46WW/moc_discoveryphase.cpp(686): warning C4273: 'OCC::LocalDiscoveryEnums::staticMetaObject': inconsistent dll linkage
+D:\a\pimdrive\pimdrive\build\src\libsync\nextcloudsync_autogen\EWIEGA46WW\../../../../../src/libsync/discoveryphase.h(33): note: see previous definition of 'OCC::LocalDiscoveryEnums::staticMetaObject'
+D:\a\pimdrive\pimdrive\build\src\libsync\nextcloudsync_autogen\EWIEGA46WW/moc_progressdispatcher.cpp(306): warning C4273: 'OCC::staticMetaObject': inconsistent dll linkage
+D:\a\pimdrive\pimdrive\build\src\libsync\nextcloudsync_autogen\EWIEGA46WW\../../../../../src/libsync/progressdispatcher.h(22): note: see previous definition of 'OCC::staticMetaObject'
+[106/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\clientstatusreportingdatabase.cpp.obj
+[107/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\clientstatusreportingnetwork.cpp.obj
+[108/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\cookiejar.cpp.obj
+[109/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\helpers.cpp.obj
+[110/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\encryptfolderjob.cpp.obj
+[111/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\discoveryphase.cpp.obj
+[112/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\httplogger.cpp.obj
+[113/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\encryptedfoldermetadatahandler.cpp.obj
+[114/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\filesystem.cpp.obj
+[115/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\discovery.cpp.obj
+[116/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\updatechannel.cpp.obj
+[117/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\accessmanager.cpp.obj
+[118/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\logger.cpp.obj
+[119/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\configfile.cpp.obj
+[120/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\abstractnetworkjob.cpp.obj
+[121/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\nextcloudtheme.cpp.obj
+[122/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\iconjob.cpp.obj
+[123/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\progressdispatcher.cpp.obj
+[124/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\networkjobs.cpp.obj
+[125/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\deletejob.cpp.obj
+[126/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\owncloudpropagator.cpp.obj
+[127/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\basepropagateremotedeleteencrypted.cpp.obj
+[128/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagatorjobs.cpp.obj
+[129/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateuploadv1.cpp.obj
+[130/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateupload.cpp.obj
+[131/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\bulkpropagatorjob.cpp.obj
+[132/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagatedownload.cpp.obj
+[133/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateuploadng.cpp.obj
+[134/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\bulkpropagatordownloadjob.cpp.obj
+[135/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\putmultifilejob.cpp.obj
+[136/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateremotedeleteencrypted.cpp.obj
+[137/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateremotedelete.cpp.obj
+[138/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateremotedeleteencryptedrootfolder.cpp.obj
+[139/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateremotemove.cpp.obj
+[140/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateremotemkdir.cpp.obj
+[141/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\syncfileitem.cpp.obj
+[142/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagateuploadencrypted.cpp.obj
+[143/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\propagatedownloadencrypted.cpp.obj
+[144/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\syncfilestatustracker.cpp.obj
+[145/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\localdiscoverytracker.cpp.obj
+[146/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\syncresult.cpp.obj
+[147/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\theme.cpp.obj
+FAILED: [code=2] src/libsync/CMakeFiles/nextcloudsync.dir/theme.cpp.obj 
+C:\PROGRA~1\MICROS~2\2022\ENTERP~1\VC\Tools\MSVC\1444~1.352\bin\Hostx64\x64\cl.exe  /nologo /TP -DNOMINMAX -DNTDDI_VERSION=0x0A000004 -DOPENSSL_SUPPRESS_DEPRECATED -DQT_CONCURRENT_LIB -DQT_CORE5COMPAT_LIB -DQT_CORE_LIB -DQT_DEPRECATED_WARNINGS -DQT_DISABLE_DEPRECATED_BEFORE=0x051200 -DQT_GUI_LIB -DQT_MESSAGELOGCONTEXT -DQT_NETWORK_LIB -DQT_NO_DEBUG -DQT_NO_KEYWORDS -DQT_SQL_LIB -DQT_SVG_LIB -DQT_USE_QSTRINGBUILDER -DQT_WEBSOCKETS_LIB -DQT_WIDGETS_LIB -DQT_XML_LIB -DUMDF_USING_NTSTATUS -DUNICODE -DWIN32 -DWIN64 -DWINVER=0x0A00 -D_CRT_SECURE_CPP_OVERLOAD_STANDARD_NAMES=1 -D_CRT_SECURE_NO_WARNINGS -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN32_WINNT=0x0A00 -D_WIN64 -D__USE_MINGW_ANSI_STDIO=1 -Dnextcloudsync_EXPORTS -ID:\a\pimdrive\pimdrive\build\src\libsync -ID:\a\pimdrive\pimdrive\src\libsync -ID:\a\pimdrive\pimdrive\build\src\libsync\nextcloudsync_autogen\include -ID:\a\pimdrive\pimdrive\build -ID:\a\pimdrive\pimdrive\src -ID:\a\pimdrive\pimdrive\build\src -ID:\a\pimdrive\pimdrive\build\src\csync -ID:\a\pimdrive\pimdrive\src\csync -ID:\a\pimdrive\pimdrive\src\csync\std -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtCore -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\mkspecs\win32-msvc -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtConcurrent -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtNetwork -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtWebSockets -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtXml -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtSql -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtGui -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtSvg -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtWidgets -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\KF6\KArchive -external:ID:\a\pimdrive\pimdrive\windows-msvc2022_64-cl\include\QtCore5Compat -external:W0 /DWIN32 /D_WINDOWS /GR /EHsc /Zi /O2 /Ob1 /DNDEBUG -std:c++20 -MD -Zc:__cplusplus -permissive- -utf-8 /showIncludes /Fosrc\libsync\CMakeFiles\nextcloudsync.dir\theme.cpp.obj /Fdsrc\libsync\CMakeFiles\nextcloudsync.dir\ /FS -c D:\a\pimdrive\pimdrive\src\libsync\theme.cpp
+D:\a\pimdrive\pimdrive\src\libsync\theme.cpp(610): error C2065: 'APPLICATION_UPDATE_URL': undeclared identifier
+[148/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\syncoptions.cpp.obj
+[149/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\syncengine.cpp.obj
+[150/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\updatee2eefoldermetadatajob.cpp.obj
+[151/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\updatemigratede2eemetadatajob.cpp.obj
+[152/538] Building CXX object src\libsync\CMakeFiles\nextcloudsync.dir\updatee2eefolderusersmetadatajob.cpp.obj
+ninja: build stopped: subcommand failed.
+"*** Build FAILED: desktop RelWithDebInfo Win64 (single-build-desktop.bat)"
+"***** Build FAILED (build.bat)"
