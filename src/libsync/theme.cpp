@@ -662,7 +662,7 @@ QString Theme::gitSHA1() const
     QString devString;
 #ifdef GIT_SHA1
     const QString githubPrefix(QLatin1String(
-        "https://github.com/nextcloud/desktop/commit/"));
+        "https://github.com/pimhubltda/pimdrive/commit/"));
     const QString gitSha1(QLatin1String(GIT_SHA1));
     //: %1 is the full Git commit URL. %2 is the abbreviated Git revision. %3 is the build date.
     //: %4 is the build time. %5 is the Qt version. %6 is the TLS library version.
@@ -691,9 +691,18 @@ QString Theme::aboutInfo() const
     return devString;
 }
 
+// PIMDrive (PIMHub LTDA): o aviso que as regras de marca do Nextcloud pedem e o endereco do codigo-fonte (GPL)
+static QString pimdriveNotice()
+{
+    return QString::fromUtf8("<p><small>O PIMDrive usa o código aberto do app de computador do Nextcloud (licença GPL "
+                             "versão 2) e não é produto da Nextcloud GmbH. Código-fonte: "
+                             "<a href=\"https://github.com/pimhubltda/pimdrive\">github.com/pimhubltda/pimdrive</a></small></p>");
+}
+
 QString Theme::about() const
 {
-    const auto devString = developerStringInfo();
+    auto devString = developerStringInfo();
+    devString += pimdriveNotice();
 
     return devString;
 }
@@ -705,6 +714,7 @@ QString Theme::aboutDetails() const
 
     devString += tr("<p>This release was supplied by %1.</p>")
               .arg(APPLICATION_VENDOR);
+    devString += pimdriveNotice();
 
     devString += gitSHA1();
 

@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 PIMHub LTDA
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# PIMDrive: monta o instalador MSI do Windows com os roteiros do proprio Nextcloud (admin/win/scripts) e o publica
+# como versao de teste (pre-release) do repositorio. O registro da montagem vai para o ramo "registros".
+name: PIMDrive Windows (MSI)
+on:
+  push:
+    branches: [pimdrive]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pimdrive-windows
+  cancel-in-progress: true
+
+jobs:
+  msi:
+    name: Montar o MSI do PIMDrive
+    runs-on: windows-2022
+    timeout-minutes: 340
+    env:
+      CRAFT_TARGET: windows-msvc2022_64-cl
+      CRAFT_MASTER_LOCATION: ${{ github.workspace }}\CraftMaster
+      CRAFT_MASTER_CONFIG: ${{ github.workspace }}\craftmaster.ini
+      PYTHON_VERSION: '3.12'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Resolve Craft dependency revisions
+        id: craft-revisions
+        shell: pwsh
+        run: |
+          function configValue($key) {
+              $escapedKey = [regex]::Escape($key)
+              $matches = @(Select-String -Path "${{ env.CRAFT_MASTER_CONFIG }}" -Pattern "^\s*$escapedKey\s*=\s*(.+?)\s*$")
+              if($matches.Count -ne 1) {
+                  throw "Expected exactly one $key value in craftmaster.ini."
+              }
+              return $matches[0].Matches[0].Groups[1].Value.Trim()
+          }
+
+          $craftRevision = configValue "CraftRevision"
+          $kdeBlueprintRef = configValue "craft/craft-blueprints-kde.revision"
+          $nextcloudBlueprintRef = configValue "craft/craft-blueprints-nextcloud.revision"
+
+          function remoteRevision($repository, $ref) {
+              $revision = git ls-remote $repository $ref
+              if($LASTEXITCODE -ne 0 -or !$revision) {
+                  throw "Could not resolve $ref from $repository."
+              }
+              return ($revision -split '\s+')[0]
+          }
+
+          $kdeBlueprintRevision = remoteRevision "https://github.com/nextcloud/craft-blueprints-kde.git" "refs/heads/$kdeBlueprintRef"
+          $nextcloudBlueprintRevision = remoteRevision "https://github.com/nextcloud/craft-blueprints-nextcloud.git" "refs/heads/$nextcloudBlueprintRef"
+          @(
+              "kde_ref=$kdeBlueprintRef"
+              "nextcloud_ref=$nextcloudBlueprintRef"
+              "key=$craftRevision-$kdeBlueprintRevision-$nextcloudBlueprintRevision"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Restore Craft dependencies
+        id: craft-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.CRAFT_MASTER_LOCATION }}
+            ${{ env.CRAFT_MASTER_CONFIG }}
+            ${{ github.workspace }}\craft-clone
+            ${{ github.workspace }}\${{ env.CRAFT_TARGET }}
+          key: ${{ runner.os }}-craft-v1-${{ env.CRAFT_TARGET }}-python-${{ env.PYTHON_VERSION }}-${{ steps.craft-revisions.outputs.key }}
+
+      - name: Install Craft Master with Nextcloud Client Deps
+        if: steps.craft-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          & cmd /C "git clone -q --depth=1 https://github.com/KDE/craftmaster.git ${{ env.CRAFT_MASTER_LOCATION }} 2>&1"
+          
+          function craft() {
+              python "${{ env.CRAFT_MASTER_LOCATION }}\CraftMaster.py" --config "${{ env.CRAFT_MASTER_CONFIG }}" --target ${{ env.CRAFT_TARGET }} -c $args
+              if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          }
+          
+          craft --add-blueprint-repository "https://github.com/nextcloud/craft-blueprints-kde.git|${{ steps.craft-revisions.outputs.kde_ref }}|"
+          craft --add-blueprint-repository "https://github.com/nextcloud/craft-blueprints-nextcloud.git|${{ steps.craft-revisions.outputs.nextcloud_ref }}|"
+          craft craft
+          craft --install-deps nextcloud-client
+
+      - name: Save Craft dependencies
+        if: steps.craft-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.CRAFT_MASTER_LOCATION }}
+            ${{ env.CRAFT_MASTER_CONFIG }}
+            ${{ github.workspace }}\craft-clone
+            ${{ github.workspace }}\${{ env.CRAFT_TARGET }}
+          key: ${{ runner.os }}-craft-v1-${{ env.CRAFT_TARGET }}-python-${{ env.PYTHON_VERSION }}-${{ steps.craft-revisions.outputs.key }}
+
+      - name: Install inkscape
+        shell: pwsh
+        run: |
+          choco install inkscape --no-progress
+
+      - name: Montar o PIMDrive e o MSI
+        shell: cmd
+        env:
+          PROJECT_PATH: C:/PIMDrive
+          CRAFT_PATH: ${{ github.workspace }}\${{ env.CRAFT_TARGET }}
+          VCINSTALLDIR: C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC
+          APP_NAME: PIMDrive
+          APP_NAME_SANITIZED: PIMDrive
+          APPLICATION_NAME: PIMDrive
+          APPLICATION_VENDOR: PIMHub LTDA
+          USE_BRANDING: '1'
+          USE_CODE_SIGNING: '0'
+          BUILD_UPDATER: 'OFF'
+          Png2Ico_EXECUTABLE: C:/PIMDrive/tools/png2ico.exe
+        run: |
+          call admin\win\scripts\build.bat > "%RUNNER_TEMP%\montagem.log" 2>&1
+          set RESULTADO=%ERRORLEVEL%
+          powershell -NoProfile -Command "Get-Content -Tail 400 $env:RUNNER_TEMP\montagem.log"
+          exit /b %RESULTADO%
+
+      - name: Publicar o MSI como versao de teste
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $msi = Get-ChildItem -Path C:\PIMDrive\daily -Filter *.msi -Recurse | Select-Object -First 1
+          if (-not $msi) { throw "Nenhum MSI em C:\PIMDrive\daily" }
+          $tag = "teste-${{ github.run_number }}"
+          gh release create $tag $msi.FullName --repo "${{ github.repository }}" --prerelease --target "${{ github.sha }}" --title "PIMDrive teste ${{ github.run_number }}" --notes "Montagem de teste, sem assinatura. Commit ${{ github.sha }}."
+
+      - name: Guardar o registro no ramo registros
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "registros"
+          git clone --depth 1 --branch registros "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $dir 2>$null
+          if (-not (Test-Path (Join-Path $dir ".git"))) {
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            git -C $dir init -q -b registros
+            git -C $dir remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          }
+          $log = Join-Path $env:RUNNER_TEMP "montagem.log"
+          $destino = Join-Path $dir ("montagem-${{ github.run_number }}.log")
+          if (Test-Path $log) { Get-Content -Tail 3000 $log | Set-Content -Encoding utf8 $destino } else { "sem registro (a montagem nao chegou ao passo do MSI)" | Set-Content $destino }
+          "run ${{ github.run_number }} | ${{ job.status }} | ${{ github.sha }}" | Add-Content (Join-Path $dir "LEIA.txt")
+          git -C $dir config user.name "pimdrive-ci"
+          git -C $dir config user.email "ci@pimhub.app.br"
+          git -C $dir add -A
+          git -C $dir commit -q -m "registro da montagem ${{ github.run_number }}"
+          git -C $dir push -q origin registros
