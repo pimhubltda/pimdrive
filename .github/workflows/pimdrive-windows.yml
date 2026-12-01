@@ -126,6 +126,7 @@ jobs:
           BUILD_UPDATER: 'OFF'
           Png2Ico_EXECUTABLE: C:/PIMDrive/tools/png2ico.exe
         run: |
+          if not exist C:\PIMDrive mkdir C:\PIMDrive
           call admin\win\scripts\build.bat > "%RUNNER_TEMP%\montagem.log" 2>&1
           set RESULTADO=%ERRORLEVEL%
           powershell -NoProfile -Command "Get-Content -Tail 400 $env:RUNNER_TEMP\montagem.log"
