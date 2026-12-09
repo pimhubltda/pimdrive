@@ -19,6 +19,15 @@
 #include <QBuffer>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QProcess>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <appmodel.h>
+#endif
 
 namespace OCC {
 
@@ -27,6 +36,32 @@ Q_LOGGING_CATEGORY(lcFlow2auth, "nextcloud.sync.credentials.flow2auth", QtInfoMs
 namespace {
 constexpr auto loginFlowPollIntervalSeconds = 3LL;
 constexpr auto pollTimerIntervalMilliseconds = 1000;
+
+// PIMHub LTDA (pedido de 08/12/2026: "não é possível fazer esse login na página aberta do Hub pelo aplicativo?"): no
+// pacote MSIX (o app PIMHub para Windows, com o Drive dentro), o link de login abre na janela do PIMHub, que já está
+// com o login do Hub (PIMHub.exe --abrir <link>), e não no navegador padrão. Fora do pacote ou sem o PIMHub ao lado,
+// o navegador, como antes.
+bool openInPimhubApp(const QUrl &url)
+{
+#ifdef Q_OS_WIN
+    UINT32 length = 0;
+    if (GetCurrentPackageFullName(&length, nullptr) == APPMODEL_ERROR_NO_PACKAGE) {
+        return false;
+    }
+    const auto exe = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../PIMHub/PIMHub.exe"));
+    if (!QFileInfo::exists(exe)) {
+        qCWarning(lcFlow2auth) << "PIMHub app not found next to the Drive:" << exe;
+        return false;
+    }
+    const auto started = QProcess::startDetached(QDir::toNativeSeparators(exe),
+                                                 {QStringLiteral("--abrir"), url.toString(QUrl::FullyEncoded)});
+    qCInfo(lcFlow2auth) << "Login link sent to the PIMHub app:" << started;
+    return started;
+#else
+    Q_UNUSED(url);
+    return false;
+#endif
+}
 }
 
 Flow2Auth::Flow2Auth(Account *account, QObject *parent)
@@ -133,7 +168,7 @@ void Flow2Auth::fetchNewToken(const TokenAction action)
         switch (action) {
         case actionOpenBrowser:
             // Try to open Browser
-            if (!Utility::openBrowser(authorisationLink())) {
+            if (!openInPimhubApp(authorisationLink()) && !Utility::openBrowser(authorisationLink())) {
                 // We cannot open the browser, then we claim we don't support Flow2Auth.
                 // Our UI callee will ask the user to copy and open the link.
                 Q_EMIT result(NotSupported);

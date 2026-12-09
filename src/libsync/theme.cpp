@@ -629,12 +629,14 @@ bool Theme::wizardHideFolderSizeLimitCheckbox() const
 
 bool Theme::wizardHideSelfHostButton() const
 {
-    return WIZARD_HIDE_SELF_HOST_BUTTON;
+    // PIMHub LTDA: o Drive do PIMHub só entra no Hub (sem servidor próprio)
+    return true;
 }
 
 bool Theme::wizardHideSignupButton() const
 {
-    return WIZARD_HIDE_SIGNUP_BUTTON;
+    // PIMHub LTDA: o cadastro é no site do Hub (o "Cadastrar" levava ao do Nextcloud)
+    return true;
 }
 
 QUrl Theme::wizardSignupUrl() const

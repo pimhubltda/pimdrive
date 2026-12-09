@@ -179,6 +179,39 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
             }
+
+            // PIMHub LTDA: o erro da última etapa (a conferência da pasta no servidor) e o "verificando"; sem isto, o
+            // Concluído parava sem mensagem
+            RowLayout {
+                visible: root.controller.busy && root.controller.authStatusText !== ""
+                Layout.fillWidth: true
+                spacing: 8
+
+                NCBusyIndicator {
+                    running: root.controller.busy
+                    visible: running
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
+
+                EnforcedPlainTextLabel {
+                    text: root.controller.authStatusText
+                    color: root.hintTextColor
+                    font.pixelSize: Style.pixelSize
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            EnforcedPlainTextLabel {
+                visible: root.controller.errorText !== ""
+                text: root.controller.errorText
+                color: Style.wizardErrorText
+                font.pixelSize: Style.pixelSize
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                maximumLineCount: 4
+            }
         }
 
         Item {

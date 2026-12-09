@@ -304,7 +304,9 @@ WizardStyledWindow {
             Button {
                 id: proxySettingsButton
 
-                visible: root.controller
+                // PIMHub LTDA: fora da tela de entrada (continua nas configurações do Drive, em Rede)
+                visible: false
+                    && root.controller
                     && root.controller.currentStep === AccountWizardController.ServerStep
                     && root.controller.proxySettingsAvailable
                 enabled: root.controller && !root.controller.busy

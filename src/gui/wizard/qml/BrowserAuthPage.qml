@@ -36,7 +36,8 @@ Item {
         }
 
         EnforcedPlainTextLabel {
-            text: qsTr("Switch to your browser")
+            // PIMHub LTDA: no pacote, a confirmação abre na janela do PIMHub (fora dele, no navegador)
+            text: "Confirme a conexão no PIMHub"
             color: root.primaryTextColor
             font.pixelSize: Style.pixelSize + 8
             font.bold: true

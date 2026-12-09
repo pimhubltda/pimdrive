@@ -25,8 +25,9 @@ Item {
         anchors.bottomMargin: Style.wizardWindowMargin
         spacing: 4
 
+        // PIMHub LTDA: o endereço é sempre o do Hub; a tela fica só com o título, uma frase e o Entrar
         EnforcedPlainTextLabel {
-            text: qsTr("Log in to %1").arg(root.controller.appName)
+            text: "Entrar no Drive do PIMHub"
             color: root.primaryTextColor
             font.pixelSize: Style.pixelSize + 8
             font.bold: true
@@ -35,7 +36,7 @@ Item {
         }
 
         EnforcedPlainTextLabel {
-            text: qsTr("Enter the link to your %1 web interface from the browser or the link to a folder shared with you.").arg(root.controller.appName)
+            text: "Use a mesma conta do PIMHub. Ao tocar em Entrar, o PIMHub abre para você confirmar a conexão."
             color: root.hintTextColor
             font.pixelSize: Style.pixelSize + 2
             Layout.fillWidth: true
@@ -54,7 +55,7 @@ Item {
 
                 WizardTextField {
                     id: serverUrlField
-                    visible: !root.controller.overrideServerSelectionRequired
+                    visible: false
                     Layout.fillWidth: true
                     text: root.controller.serverUrl
                     enabled: !root.controller.busy
@@ -69,7 +70,7 @@ Item {
                 BasicControls.ComboBox {
                     id: serverSelector
 
-                    visible: root.controller.overrideServerSelectionRequired
+                    visible: false
                     Layout.fillWidth: true
                     Layout.preferredHeight: Style.standardPrimaryButtonHeight
                     implicitHeight: Style.standardPrimaryButtonHeight
@@ -178,12 +179,14 @@ Item {
                 WizardButton {
                     primary: true
                     enabled: !root.controller.busy
+                    Layout.fillWidth: true
                     text: qsTr("Log in")
                     onClicked: root.controller.submitServerUrl()
                 }
             }
 
             Rectangle {
+                visible: false
                 x: 8
                 y: 0
                 width: serverAddressLabel.implicitWidth + 8

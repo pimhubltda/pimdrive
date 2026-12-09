@@ -114,7 +114,10 @@ AccountManager::AccountsRestoreResult AccountManager::restore(const bool alsoRes
 
     // If there are no accounts, check the old format.
 #if !DISABLE_ACCOUNT_MIGRATION
-    if (settings->childGroups().isEmpty() && !settings->contains(QLatin1String(versionC)) && alsoRestoreLegacySettings) {
+    // PIMHub LTDA (Drive do PIMHub): sem trazer conta de outro app de computador (o Nextcloud ou o PIMDrive dos
+    // testes): a pessoa sempre entra pelo login do PIMHub, sem a janela de "configurações legadas"
+    constexpr auto importLegacyAccounts = false;
+    if (importLegacyAccounts && settings->childGroups().isEmpty() && !settings->contains(QLatin1String(versionC)) && alsoRestoreLegacySettings) {
         if(!restoreFromLegacySettings()) {
             return AccountsNotFound;
         }
