@@ -11,3 +11,13 @@ produto da Nextcloud GmbH.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.
+
+## Pacote MSIX e nome (08/12/2026)
+
+- **O nome que a pessoa vê:** "Drive do PIMHub" (`APPLICATION_NAME` em `NEXTCLOUD.cmake`, a pasta padrão em
+  `Theme::defaultClientFolder`). O nome curto, o executável e as pastas internas continuam `PIMDrive`/`pimdrive`.
+- **Dentro do pacote MSIX** (o app PIMHub para Windows, repositório pimhubltda/pimhub-windows): o Windows guarda só
+  para o pacote o que o app grava no registro, então as chaves do SyncRootManager que o Nextcloud grava direto não
+  chegam ao Explorador. No pacote, `cfapiwrapper.cpp` registra a pasta pela API oficial
+  (`StorageProviderSyncRootManager`): o Windows põe a pasta na lateral do Explorador; os manipuladores do Explorador
+  (estado e miniaturas) vêm declarados no `AppxManifest.xml` do pacote. Fora do pacote (o MSI), nada muda.

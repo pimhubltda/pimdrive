@@ -119,7 +119,7 @@ jobs:
           VCINSTALLDIR: C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC
           APP_NAME: PIMDrive
           APP_NAME_SANITIZED: PIMDrive
-          APPLICATION_NAME: PIMDrive
+          APPLICATION_NAME: Drive do PIMHub
           APPLICATION_VENDOR: PIMHub LTDA
           USE_BRANDING: '1'
           USE_CODE_SIGNING: '0'

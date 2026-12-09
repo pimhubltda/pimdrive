@@ -31,6 +31,17 @@
 #include <memory>
 #include <sddl.h>
 
+// PIMHub LTDA (Drive do PIMHub): dentro do pacote MSIX, a pasta é registrada pela API oficial do Windows
+// (StorageProviderSyncRootManager), ver registerPackagedSyncRoot
+#include <appmodel.h>
+#include <thread>
+#include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Security.Cryptography.h>
+#include <winrt/Windows.Storage.h>
+#include <winrt/Windows.Storage.Provider.h>
+
 Q_LOGGING_CATEGORY(lcCfApiWrapper, "nextcloud.sync.vfs.cfapi.wrapper", QtInfoMsg)
 using namespace Qt::Literals::StringLiterals;
 
@@ -46,6 +57,112 @@ constexpr auto syncRootFlagsNoCfApiContextMenu = 2;
 constexpr auto syncRootManagerRegKey = R"(SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager)";
 
 constexpr auto forbiddenLeadingCharacterInPath = "#";
+
+// PIMHub LTDA (Drive do PIMHub, pacote MSIX da Microsoft Store): dentro do pacote, o Windows guarda só para o pacote o
+// que o app grava no registro (HKCU e HKLM). As chaves do SyncRootManager que o Nextcloud grava direto
+// (createSyncRootRegistryKeys) não chegam ao Explorador: a pasta não aparece na lateral e o Explorador não mostra o
+// estado dos arquivos. No pacote, o registro vai pela API oficial (StorageProviderSyncRootManager), que o próprio
+// Windows grava; os manipuladores do Explorador (estado e miniaturas) vêm declarados no AppxManifest.xml do pacote.
+// Fora do pacote (o instalador MSI), nada muda.
+bool isRunningPackaged()
+{
+    UINT32 length = 0;
+    return GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
+}
+
+// A API do Windows (WinRT) roda numa thread própria (apartamento MTA): a thread de quem chama pode ser a da tela (STA),
+// onde esperar uma operação assíncrona trava. Devolve a mensagem do erro (vazia: deu certo).
+template<typename Function>
+QString runInMultiThreadedApartment(Function &&function)
+{
+    QString error;
+    std::thread worker([&error, &function]() {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        try {
+            function();
+        } catch (const winrt::hresult_error &e) {
+            error = QString::fromWCharArray(e.message().c_str())
+                + QStringLiteral(" (0x%1)").arg(static_cast<quint32>(e.code().value), 8, 16, QLatin1Char('0'));
+        } catch (const std::exception &e) {
+            error = QString::fromLocal8Bit(e.what());
+        } catch (...) {
+            error = QStringLiteral("unknown error");
+        }
+        winrt::uninit_apartment();
+    });
+    worker.join();
+    return error;
+}
+
+QString normalizedSyncRootPath(const QString &path)
+{
+    auto p = QDir::toNativeSeparators(QDir::cleanPath(path));
+    while (p.endsWith(QLatin1Char('\\')) && p.size() > 3) {
+        p.chop(1);
+    }
+    return p.toLower();
+}
+
+QString registerPackagedSyncRoot(const QString &syncRootId,
+                                 const QString &path,
+                                 const QString &displayName,
+                                 const QString &providerVersion)
+{
+    const auto id = syncRootId.toStdWString();
+    const auto folderPath = QDir::toNativeSeparators(path).toStdWString();
+    const auto name = displayName.toStdWString();
+    const auto version = providerVersion.toStdWString();
+    const auto icon = QString(QDir::toNativeSeparators(qApp->applicationFilePath()) + QStringLiteral(",0")).toStdWString();
+
+    return runInMultiThreadedApartment([&]() {
+        using namespace winrt::Windows::Storage;
+        using namespace winrt::Windows::Storage::Provider;
+        using winrt::Windows::Security::Cryptography::BinaryStringEncoding;
+        using winrt::Windows::Security::Cryptography::CryptographicBuffer;
+
+        StorageProviderSyncRootInfo info;
+        info.Id(winrt::hstring(id));
+        info.Path(StorageFolder::GetFolderFromPathAsync(winrt::hstring(folderPath)).get());
+        info.DisplayNameResource(winrt::hstring(name));
+        info.IconResource(winrt::hstring(icon));
+        info.Version(winrt::hstring(version));
+        // as mesmas regras do registro de fora do pacote (CfRegisterSyncRoot, abaixo, regrava as do Nextcloud)
+        info.HydrationPolicy(StorageProviderHydrationPolicy::Full);
+        info.HydrationPolicyModifier(StorageProviderHydrationPolicyModifier::None);
+        info.PopulationPolicy(StorageProviderPopulationPolicy::AlwaysFull);
+        info.InSyncPolicy(StorageProviderInSyncPolicy::PreserveInsyncForSyncEngine);
+        info.HardlinkPolicy(StorageProviderHardlinkPolicy::None);
+        info.ProtectionMode(StorageProviderProtectionMode::Unknown);
+        info.ShowSiblingsAsGroup(false);
+        info.AllowPinning(true);
+        info.Context(CryptographicBuffer::ConvertStringToBinary(winrt::hstring(id), BinaryStringEncoding::Utf8));
+        StorageProviderSyncRootManager::Register(info);
+    });
+}
+
+// Tira do Windows as pastas registradas pelo pacote neste caminho. Devolve quantas saíram, ou o erro.
+OCC::Result<int, QString> unregisterPackagedSyncRoot(const QString &path)
+{
+    const auto wanted = normalizedSyncRootPath(path);
+    int removed = 0;
+    const auto error = runInMultiThreadedApartment([&]() {
+        using namespace winrt::Windows::Storage::Provider;
+        for (const auto &info : StorageProviderSyncRootManager::GetCurrentSyncRoots()) {
+            const auto folder = info.Path();
+            if (!folder) {
+                continue;
+            }
+            if (normalizedSyncRootPath(QString::fromWCharArray(folder.Path().c_str())) == wanted) {
+                StorageProviderSyncRootManager::Unregister(info.Id());
+                ++removed;
+            }
+        }
+    });
+    if (!error.isEmpty()) {
+        return error;
+    }
+    return removed;
+}
 
 }
 
@@ -896,12 +1013,35 @@ OCC::Result<void, QString> OCC::CfApiWrapper::registerSyncRoot(const QString &pa
                                                                const QString &displayName,
                                                                const QString &accountDisplayName)
 {
-    // even if we fail to register our sync root with shell, we can still proceed with using the VFS
-    const auto createRegistryKeyResult = createSyncRootRegistryKeys(providerName, folderAlias, navigationPaneClsid, displayName, accountDisplayName, path);
-    Q_ASSERT(createRegistryKeyResult);
+    // PIMHub LTDA: no pacote MSIX, a API oficial do Windows (a pasta na lateral do Explorador e o estado dos arquivos);
+    // o mesmo formato de id do Nextcloud (o Explorador acha o app pelo nome antes do primeiro "!"). Se o Windows
+    // recusar o id com a pasta, vai sem ela ("|" no lugar do último "!"); se recusar de novo, segue como fora do pacote
+    // (a sincronização funciona, sem a pasta na lateral).
+    bool packagedRegistered = false;
+    if (isRunningPackaged()) {
+        const auto windowsSid = retrieveWindowsSid();
+        const auto baseId = QStringLiteral("%1!%2!%3").arg(providerName, windowsSid, accountDisplayName);
+        auto error = registerPackagedSyncRoot(QStringLiteral("%1!%2").arg(baseId, folderAlias), path, displayName, providerVersion);
+        if (!error.isEmpty()) {
+            qCWarning(lcCfApiWrapper) << "Packaged sync root registration failed, retrying with another id:" << error;
+            error = registerPackagedSyncRoot(QStringLiteral("%1|%2").arg(baseId, folderAlias), path, displayName, providerVersion);
+        }
+        packagedRegistered = error.isEmpty();
+        if (packagedRegistered) {
+            qCInfo(lcCfApiWrapper) << "Sync root registered with StorageProviderSyncRootManager (packaged app):" << path;
+        } else {
+            qCWarning(lcCfApiWrapper) << "Packaged sync root registration failed, using the unpackaged path:" << error;
+        }
+    }
 
-    if (!createRegistryKeyResult) {
-        qCWarning(lcCfApiWrapper) << "Failed to create the registry key for path:" << path;
+    // even if we fail to register our sync root with shell, we can still proceed with using the VFS
+    if (!packagedRegistered) {
+        const auto createRegistryKeyResult = createSyncRootRegistryKeys(providerName, folderAlias, navigationPaneClsid, displayName, accountDisplayName, path);
+        Q_ASSERT(createRegistryKeyResult);
+
+        if (!createRegistryKeyResult) {
+            qCWarning(lcCfApiWrapper) << "Failed to create the registry key for path:" << path;
+        }
     }
 
     // API is somehow keeping the pointers for longer than one would expect or freeing them itself
@@ -925,6 +1065,11 @@ OCC::Result<void, QString> OCC::CfApiWrapper::registerSyncRoot(const QString &pa
     policies.HardLink = CF_HARDLINK_POLICY_NONE;
 
     const qint64 result = CfRegisterSyncRoot(p.data(), &info, &policies, CF_REGISTER_FLAG_UPDATE);
+    if (result != S_OK && packagedRegistered) {
+        // PIMHub LTDA: a pasta já está registrada pela API oficial; as regras dela valem
+        qCWarning(lcCfApiWrapper) << "CfRegisterSyncRoot update failed after the packaged registration:" << QString::fromWCharArray(_com_error(result).ErrorMessage());
+        return {};
+    }
     Q_ASSERT(result == S_OK);
     if (result != S_OK) {
         return QString::fromWCharArray(_com_error(result).ErrorMessage());
@@ -959,6 +1104,19 @@ OCC::Result<void, QString> OCC::CfApiWrapper::unregisterSyncRoot(const QString &
 
     if (!deleteRegistryKeyResult) {
         qCWarning(lcCfApiWrapper) << "Failed to delete the registry key for path:" << path;
+    }
+
+    // PIMHub LTDA: no pacote MSIX, a pasta registrada pela API oficial sai por ela (que também a tira do filtro de
+    // arquivos na nuvem: o CfUnregisterSyncRoot de depois pode não achar mais nada)
+    if (isRunningPackaged()) {
+        const auto removed = unregisterPackagedSyncRoot(path);
+        if (!removed) {
+            qCWarning(lcCfApiWrapper) << "Packaged sync root unregistration failed:" << removed.error();
+        } else if (*removed > 0) {
+            const auto p = path.toStdWString();
+            CfUnregisterSyncRoot(p.data());
+            return {};
+        }
     }
 
     const auto p = path.toStdWString();

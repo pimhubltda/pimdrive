@@ -18,6 +18,8 @@ if (WIN32)
     target_link_libraries(nextcloudsync_vfs_cfapi PRIVATE
         Nextcloud::sync
         cldapi
+        # PIMHub LTDA: a API oficial do Windows para a pasta na nuvem dentro do pacote MSIX (cfapiwrapper.cpp)
+        windowsapp
     )
 
     target_compile_definitions(nextcloudsync_vfs_cfapi PRIVATE QT_NO_KEYWORDS)
