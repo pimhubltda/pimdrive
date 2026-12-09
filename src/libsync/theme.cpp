@@ -574,7 +574,7 @@ QString Theme::forceConfigAuthType() const
 
 QString Theme::defaultClientFolder() const
 {
-    // PIMHub LTDA: a pasta no computador com o nome que a pessoa vê ("Drive do PIMHub"), não o nome curto interno
+    // PIMHub LTDA: a pasta no computador com o nome que a pessoa vê ("PIMHub"; até e442f04, "Drive do PIMHub"), não o nome curto interno
     return appNameGUI();
 }
 
@@ -697,8 +697,8 @@ QString Theme::aboutInfo() const
 // PIMDrive (PIMHub LTDA): o aviso que as regras de marca do Nextcloud pedem e o endereco do codigo-fonte (GPL)
 static QString pimdriveNotice()
 {
-    return QString::fromUtf8("<p><small>O Drive do PIMHub usa o código aberto do app de computador do Nextcloud (licença GPL "
-                             "versão 2) e não é produto da Nextcloud GmbH. Código-fonte: "
+    return QString::fromUtf8("<p><small>As pastas do PIMHub no computador usam o código aberto do app de computador do "
+                             "Nextcloud (licença GPL versão 2) e não são produto da Nextcloud GmbH. Código-fonte: "
                              "<a href=\"https://github.com/pimhubltda/pimdrive\">github.com/pimhubltda/pimdrive</a></small></p>");
 }
 
