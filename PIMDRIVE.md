@@ -12,13 +12,14 @@ produto da Nextcloud GmbH.
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.
 
-## Pacote MSIX e nome (08/12/2026)
+## Pacote MSIX e nome
 
-- **O nome que a pessoa vê:** "PIMHub", o mesmo do app (`APPLICATION_NAME` em `NEXTCLOUD.cmake`, a pasta padrão em
-  `Theme::defaultClientFolder`: `C:\Users\<usuário>\PIMHub`; pedido de 08/12/2026: "É possível colocar como PIMHub? O
-  mesmo nome do app" › "Faça"; até e442f04, "Drive do PIMHub"). Os dados ficam em `AppData\Roaming\PIMHub`, longe dos
-  do app (`AppData\Local\PIMHub`). O nome curto, o executável e as pastas internas continuam `PIMDrive`/`pimdrive`.
-- **Dentro do pacote MSIX** (o app PIMHub para Windows, repositório pimhubltda/pimhub-windows): o Windows guarda só
+- **O nome que a pessoa vê:** "PIMDrive", no menu Iniciar, na Microsoft Store e na pasta do Explorador (pedido de
+  12/12/2026; `APPLICATION_NAME` em `NEXTCLOUD.cmake` e na montagem, a pasta padrão em `Theme::defaultClientFolder`:
+  `C:\Users\<usuário>\PIMDrive`; os dados em `AppData\Roaming\PIMDrive`). De 08 a 12/12/2026 foi "PIMHub" e, antes,
+  "Drive do PIMHub": quem tinha um teste daquela época conecta de novo.
+- **Dentro do pacote MSIX** (o da Microsoft Store, só com o PIMDrive, montado no repositório
+  pimhubltda/pimhub-windows a partir deste MSI): o Windows guarda só
   para o pacote o que o app grava no registro, então as chaves do SyncRootManager que o Nextcloud grava direto não
   chegam ao Explorador. No pacote, `cfapiwrapper.cpp` registra a pasta pela API oficial
   (`StorageProviderSyncRootManager`): o Windows põe a pasta na lateral do Explorador; os manipuladores do Explorador

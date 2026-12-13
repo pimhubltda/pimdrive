@@ -27,7 +27,7 @@ Item {
 
         // PIMHub LTDA: o endereço é sempre o do Hub; a tela fica só com o título, uma frase e o Entrar
         EnforcedPlainTextLabel {
-            text: "Conectar as pastas do PIMHub"
+            text: "Entrar no PIMDrive"
             color: root.primaryTextColor
             font.pixelSize: Style.pixelSize + 8
             font.bold: true

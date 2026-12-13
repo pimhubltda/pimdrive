@@ -10,11 +10,9 @@ if(NEXTCLOUD_DEV)
     set( APPLICATION_EXECUTABLE "nextclouddev" )
     set( APPLICATION_ICON_NAME  "Nextcloud" )
 else()
-    # PIMDrive (PIMHub LTDA): a marca do app (ver PIMDRIVE.md). O nome que a pessoa vê é "PIMHub", o mesmo do app
-    # (pedidos de 08/12/2026: "lembre que o nome PIMDrive não existe mais" › "É possível colocar como PIMHub? O mesmo
-    # nome do app" › "Faça"; até e442f04, "Drive do PIMHub"); o nome curto, o executável e as pastas internas
-    # continuam PIMDrive/pimdrive
-    set( APPLICATION_NAME       "PIMHub" )
+    # PIMDrive (PIMHub LTDA): a marca do app (ver PIMDRIVE.md). O nome que a pessoa vê (menu Iniciar, loja e a pasta
+    # no Explorador) é "PIMDrive"; o executável e as pastas internas são pimdrive
+    set( APPLICATION_NAME       "PIMDrive" )
     set( APPLICATION_SHORTNAME  "PIMDrive" )
     set( APPLICATION_EXECUTABLE "pimdrive" )
     set( APPLICATION_ICON_NAME  "${APPLICATION_SHORTNAME}" )
