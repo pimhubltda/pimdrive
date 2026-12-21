@@ -8,6 +8,11 @@ produto da Nextcloud GmbH.
 - **A marca:** `NEXTCLOUD.cmake` (nome, empresa, servidor fixo `https://pimhub.app.br`, identificadores próprios),
   `theme/colored/PIMDrive-icon.svg`, `theme/colored/wizard_logo.*`, `theme/pimdrive.VisualElementsManifest.xml`,
   as imagens do instalador em `admin/win/msi/gui/` e o aviso na tela Sobre (`src/libsync/theme.cpp`).
+- **O ícone da bandeja:** o logo do PIMHub com o selo do estado no canto (sincronizado, sincronizando, atenção, erro,
+  pausado, desconectado), como o do Microsoft Defender (pedido de 20/12/2026). Os arquivos `theme/{colored,white,black}/state-*.svg`
+  saem de `admin/win/pimdrive/icones_da_bandeja.py` (`python3 admin/win/pimdrive/icones_da_bandeja.py`, com o shapely);
+  o selo fica separado do logo por um vão transparente, que aparece bem na barra clara e na escura. `white` e `black`
+  são os da opção de ícones monocromáticos.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.
