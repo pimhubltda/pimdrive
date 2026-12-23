@@ -174,8 +174,8 @@ private:
 
     static bool isInSync(FakeFolder &fakeFolder, const QString &path)
     {
-        const auto state = placeholderState(fakeFolder.localPath() + path);
-        return state != CF_PLACEHOLDER_STATE_INVALID && (state & CF_PLACEHOLDER_STATE_PLACEHOLDER) && (state & CF_PLACEHOLDER_STATE_IN_SYNC);
+        const auto info = cfapi::findPlaceholderInfo(QDir::toNativeSeparators(fakeFolder.localPath() + path));
+        return info && info->InSyncState == CF_IN_SYNC_STATE_IN_SYNC;
     }
 
 private Q_SLOTS:
