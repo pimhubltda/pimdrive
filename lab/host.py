@@ -53,7 +53,7 @@ class H(BaseHTTPRequestHandler):
             k = urllib.parse.parse_qs(p.query)['f'][0]
             a = acao(docs[k][0].rsplit('.', 1)[1])
             a += ('' if a.endswith(('?', '&')) else '&') + 'wopisrc=' + urllib.parse.quote(f'{SITE}/wopi/files/{k}', safe='') + '&ui=pt-BR&rs=pt-BR'
-            cfg = '{"editorConfig":{"customization":{"forcesave":true}}}'
+            cfg = '{"editorConfig":{"customization":{"forcesave":true,"feedback":false,"suggestFeature":false,"features":{"featuresTips":false}}}}'
             self.manda(f'''<!doctype html><body style="margin:0"><iframe name="ed" id="ed" style="border:0;width:100vw;height:100vh"></iframe>
 <form id="f" method="post" action="{html.escape(a)}" target="ed"><input name="access_token" value="chave"><input name="access_token_ttl" value="{int(time.time() * 1000) + 36000000}"><input name="docs_api_config" value="{html.escape(cfg)}"></form>
 <script>window.__msgs=[];addEventListener('message',e=>{{window.__msgs.push([Date.now(),String(e.data).slice(0,300)])}});document.getElementById('f').submit()</script>''', 'text/html; charset=utf-8')
