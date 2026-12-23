@@ -146,6 +146,17 @@ QUrl TrayPanelController::trashUrl(const QUrl &server)
     return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
 }
 
+QString TrayPanelController::trashPath(const QStringList &syncFolders)
+{
+    for (const auto &syncFolder : syncFolders) {
+        const auto path = QString{syncFolder + QLatin1String(TrashFolder::folderName)};
+        if (QFileInfo(path).isDir()) {
+            return path;
+        }
+    }
+    return {};
+}
+
 void TrayPanelController::recordItem(const QString &folderAlias, const SyncFileItemPtr &item)
 {
     const auto folder = FolderMan::instance()->folder(folderAlias);
@@ -285,7 +296,20 @@ void TrayPanelController::connectPanel()
     });
     connect(_panel, &TrayPanel::openTrashRequested, this, [this] {
         _panel->close();
-        if (_user) {
+        if (!_user) {
+            return;
+        }
+        auto syncFolders = QStringList{};
+        const auto folders = FolderMan::instance()->map();
+        for (const auto folder : folders) {
+            if (folder->accountState() == _user->accountState().data()) {
+                syncFolders.append(folder->path());
+            }
+        }
+        if (const auto path = trashPath(syncFolders); !path.isEmpty()) {
+            showInFileManager(path);
+        } else {
+            // Before the first synchronization the folder is not on the computer: the same files are on the site.
             Utility::openBrowser(trashUrl(_user->accountState()->account()->url()));
         }
     });

@@ -9,6 +9,9 @@
 
 #include "tray/traypanelcontroller.h"
 
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace OCC;
@@ -83,7 +86,27 @@ private Q_SLOTS:
         QCOMPARE(TrayPanelController::recentFileOf(inside), std::make_pair(original, Kind::Deleted));
     }
 
-    void theTrashIsAPageOfTheSite()
+    void theTrashIsTheFolderOfTheComputer()
+    {
+        const auto dir = QTemporaryDir{};
+        QVERIFY(dir.isValid());
+        const auto first = QString{dir.path() + QStringLiteral("/um/")};
+        const auto second = QString{dir.path() + QStringLiteral("/dois/")};
+        QVERIFY(QDir{}.mkpath(first));
+        QVERIFY(TrayPanelController::trashPath({}).isEmpty());
+        QVERIFY(TrayPanelController::trashPath({first, second}).isEmpty());
+
+        // A file with the name is not the folder.
+        auto file = QFile{QString{first + QStringLiteral("Lixeira")}};
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        QVERIFY(TrayPanelController::trashPath({first}).isEmpty());
+
+        QVERIFY(QDir{}.mkpath(second + QStringLiteral("Lixeira")));
+        QCOMPARE(TrayPanelController::trashPath({first, second}), QString{second + QStringLiteral("Lixeira")});
+    }
+
+    void theTrashIsAlsoAPageOfTheSite()
     {
         const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/pimdrive/?pasta=lixeira")};
         QCOMPARE(TrayPanelController::trashUrl(QUrl{QStringLiteral("https://pimhub.app.br")}), expected);

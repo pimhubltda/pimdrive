@@ -14,7 +14,7 @@ produto da Nextcloud GmbH.
   o selo fica separado do logo por um vão transparente, que aparece bem na barra clara e na escura. `white` e `black`
   são os da opção de ícones monocromáticos.
 - **O painel ao lado do relógio** (pedido de 23/12/2026, a opção A): um clique no ícone abre o estado, os últimos
-  50 arquivos (uns seis de cada vez, com a rolagem: "o OneDrive mostra uma lista extensa", 23/12/2026) e os botões Abrir pasta, Abrir o Hub, Lixeira (a do site), Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
+  50 arquivos (uns seis de cada vez, com a rolagem: "o OneDrive mostra uma lista extensa", 23/12/2026) e os botões Abrir pasta, Abrir o Hub, Lixeira (a pasta, no Explorador; antes da primeira sincronização, a página do site), Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
   sempre. O nome do arquivo abre o arquivo, e o nome do cliente, a pasta dele. No Windows, entra no lugar do menu do
   Nextcloud. `src/gui/tray/traypanel.*` só desenha, `traypanelcontroller.*` liga ao programa e `recentfiles.*` guarda a
   lista em `arquivos-recentes.json`, na pasta dos dados (o que falta para os 50 vem do registro da sincronização). As

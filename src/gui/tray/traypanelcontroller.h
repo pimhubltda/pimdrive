@@ -67,6 +67,13 @@ public:
     /** @brief The page of the site with the files deleted in the last days. */
     [[nodiscard]] static QUrl trashUrl(const QUrl &server);
 
+    /**
+     * @brief The folder with the deleted files on this computer.
+     * @param syncFolders Absolute paths of the synchronization folders of the account, with a trailing slash.
+     * @return An empty string while the folder is not on the computer.
+     */
+    [[nodiscard]] static QString trashPath(const QStringList &syncFolders);
+
 private:
     TrayPanelController(Systray *systray, const QRect &iconRect, Systray::WindowPosition position);
 
