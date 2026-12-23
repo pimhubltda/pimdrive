@@ -156,15 +156,19 @@ private:
         disconnect(connection);
     }
 
-    static void insertReadOnlyFiles(FakeFolder &fakeFolder, const QStringList &files)
+    // Files that can be changed, but not deleted.
+    static void insertUndeletableFiles(FakeFolder &fakeFolder, const QStringList &files)
     {
         for (const auto &file : files) {
             fakeFolder.remoteModifier().insert(file);
-            fakeFolder.remoteModifier().find(file)->permissions = RemotePermissions::fromServerString(u"G"_s);
+            auto *const info = fakeFolder.remoteModifier().find(file);
+            QVERIFY(info);
+            info->permissions = RemotePermissions::fromServerString(u"GWNVCK"_s);
         }
         QVERIFY(fakeFolder.syncOnce());
         for (const auto &file : files) {
             CFVERIFY_VIRTUAL(fakeFolder, file);
+            QVERIFY(!dbRecord(fakeFolder, file)._remotePerm.hasPermission(RemotePermissions::CanDelete));
         }
     }
 
@@ -1601,7 +1605,7 @@ private Q_SLOTS:
 
     // The files that the server does not let anyone delete come back at once, without a question and with no folder in the
     // list of changes: the folders did not change on the server. Each file comes back in its own folder.
-    void testReadOnlyFilesRestoredInSeveralFolders()
+    void testUndeletableFilesRestoredInSeveralFolders()
     {
         auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}, FileInfo{u"Bia"_s}}}, FileInfo{u"Modelos"_s}}}};
         setupVfs(fakeFolder);
@@ -1611,12 +1615,14 @@ private Q_SLOTS:
             u"Processos/Bia/Contrato assinado.pdf"_s,
             u"Processos/Bia/Historico.pdf"_s,
         };
-        insertReadOnlyFiles(fakeFolder, files);
+        insertUndeletableFiles(fakeFolder, files);
         const auto remoteState = fakeFolder.currentRemoteState();
 
+        qInfo() << "the files are removed from the computer";
         for (const auto &file : files) {
-            fakeFolder.localModifier().remove(file);
+            QVERIFY(QFile::remove(fakeFolder.localPath() + file));
         }
+        qInfo() << "the files come back";
         QVERIFY(fakeFolder.syncOnce());
 
         for (const auto &file : files) {
@@ -1630,18 +1636,18 @@ private Q_SLOTS:
     }
 
     // Explorer shows a folder as pending while it is not marked as synchronized.
-    void testFolderIsInSyncAfterItsReadOnlyFileIsRestored()
+    void testFolderIsInSyncAfterItsUndeletableFileIsRestored()
     {
         auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}}}}}};
         setupVfs(fakeFolder);
         const auto file = u"Processos/Ana/Historico.pdf"_s;
-        insertReadOnlyFiles(fakeFolder, {file});
+        insertUndeletableFiles(fakeFolder, {file});
         const auto folders = QStringList{u"Processos"_s, u"Processos/Ana"_s};
         for (const auto &folder : folders) {
             QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
         }
 
-        fakeFolder.localModifier().remove(file);
+        QVERIFY(QFile::remove(fakeFolder.localPath() + file));
         QVERIFY(fakeFolder.syncOnce());
 
         CFVERIFY_VIRTUAL(fakeFolder, file);
