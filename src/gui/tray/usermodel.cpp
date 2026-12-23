@@ -9,6 +9,7 @@
 #include "common/filesystembase.h"
 
 #include "accountmanager.h"
+#include "openfilemanager.h"
 #include "owncloudgui.h"
 #include <pushnotifications.h>
 #include "userstatusselectormodel.h"
@@ -49,6 +50,17 @@ using namespace Qt::StringLiterals;
 #define NOTIFICATION_REQUEST_FREE_PERIOD 15000
 
 namespace {
+
+// On Windows the file manager is started explicitly: the shell's default action
+// for a cloud files folder can fail when it is requested by a packaged (MSIX) app.
+void openLocalDirectory(const QString &path)
+{
+#ifdef Q_OS_WIN
+    OCC::showInFileManager(path);
+#else
+    QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+#endif
+}
 
 constexpr qint64 expiredActivitiesCheckIntervalMsecs = 1000 * 60;
 constexpr qint64 activityDefaultExpirationTimeMsecs = 1000 * 60 * 10;
@@ -1605,9 +1617,22 @@ void User::refreshAccountAlert()
 
 void User::openLocalFolder() const
 {
-    if (const auto folder = getFolder()) {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(folder->path()));
+    const auto folder = getFolder();
+    if (!folder) {
+        return;
     }
+
+    if (!QDir(folder->path()).exists()) {
+        qCWarning(lcActivity) << "The local folder does not exist:" << folder->path();
+        Systray::instance()->showMessage(Theme::instance()->appNameGUI(),
+                                         QStringLiteral("A pasta %1 não foi encontrada neste computador. Os arquivos já sincronizados continuam no PIMHub. "
+                                                        "Para usar a pasta de novo, remova a conta nas configurações e conecte outra vez.")
+                                             .arg(QDir::toNativeSeparators(folder->path())),
+                                         Systray::Warning);
+        return;
+    }
+
+    openLocalDirectory(folder->path());
 }
 
 void User::openServer() const
@@ -1653,7 +1678,7 @@ void User::openFolderLocallyOrInBrowser(const QString &fullRemotePath)
     if (folder->journalDb()->getFileRecord(fullRemotePathToPathInDb, &rec) && rec.isValid()) {
         // found folder locally, going to open
         qCInfo(lcActivity) << "Opening locally a folder" << fullRemotePath;
-        QDesktopServices::openUrl(QUrl::fromLocalFile(folder->path() + rec.path()));
+        openLocalDirectory(folder->path() + rec.path());
         return;
     }
 
