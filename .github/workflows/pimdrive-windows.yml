@@ -140,7 +140,8 @@ jobs:
           $msi = Get-ChildItem -Path C:\PIMDrive\daily -Filter *.msi -Recurse | Select-Object -First 1
           if (-not $msi) { throw "Nenhum MSI em C:\PIMDrive\daily" }
           $tag = "teste-${{ github.run_number }}"
-          gh release create $tag $msi.FullName --repo "${{ github.repository }}" --prerelease --target "${{ github.sha }}" --title "PIMDrive teste ${{ github.run_number }}" --notes "Montagem de teste, sem assinatura. Commit ${{ github.sha }}."
+          # sem --target: o GitHub recusa (403) a etiqueta num commit que mexe em .github/workflows; o commit vai nas notas
+          gh release create $tag $msi.FullName --repo "${{ github.repository }}" --prerelease --title "PIMDrive teste ${{ github.run_number }}" --notes "Montagem de teste, sem assinatura. Commit ${{ github.sha }}."
 
       - name: Guardar o registro no ramo registros
         if: always()
