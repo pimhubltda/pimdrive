@@ -45,6 +45,9 @@
 #include "theme.h"
 #include "tray/trayaccountappsmodel.h"
 #include "tray/trayactivationpolicy.h"
+#ifndef Q_OS_MACOS
+#include "tray/traypanelcontroller.h"
+#endif
 #include "wizard/accountwizardcontroller.h"
 
 #include "filesystem.h"
@@ -130,6 +133,12 @@ ownCloudGui::ownCloudGui(Application *parent)
     ProgressDispatcher *pd = ProgressDispatcher::instance();
     connect(pd, &ProgressDispatcher::progressInfo, this,
         &ownCloudGui::slotUpdateProgress);
+
+#ifndef Q_OS_MACOS
+    if (Utility::isWindows()) {
+        TrayPanelController::startRecording();
+    }
+#endif
 
     FolderMan *folderMan = FolderMan::instance();
     connect(folderMan, &FolderMan::folderSyncStateChange, this, &ownCloudGui::slotSyncStateChange);
@@ -247,6 +256,8 @@ void ownCloudGui::slotTrayClicked(QSystemTrayIcon::ActivationReason reason)
 {
     const auto currentUser = UserModel::instance()->currentUser();
     if (reason == QSystemTrayIcon::DoubleClick && currentUser && currentUser->hasLocalFolder()) {
+        // The first of the two clicks opened the popup.
+        _tray->hideWindow();
         currentUser->openLocalFolder();
     } else if (TrayActivationPolicy::opensPrimaryPopup(reason)) {
 #ifdef Q_OS_MACOS
@@ -267,6 +278,10 @@ void ownCloudGui::slotTrayClicked(QSystemTrayIcon::ActivationReason reason)
             // Brings dialogs hidden by other apps to front, returns true if any raised
         } else if (_tray->isOpen()) {
             _tray->hideWindow();
+#ifndef Q_OS_MACOS
+        } else if (TrayPanelController::wasJustClosed()) {
+            // This click closed the panel by taking its focus.
+#endif
         } else {
             _tray->showTrayPopup();
         }

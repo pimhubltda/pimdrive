@@ -455,7 +455,15 @@ IF( APPLE )
     endif()
 ENDIF()
 IF( NOT APPLE )
-    list(APPEND client_SRCS trayaccountpopup_qt.cpp localnetworkpermission.cpp)
+    list(APPEND client_SRCS
+        trayaccountpopup_qt.cpp
+        localnetworkpermission.cpp
+        tray/recentfiles.h
+        tray/recentfiles.cpp
+        tray/traypanel.h
+        tray/traypanel.cpp
+        tray/traypanelcontroller.h
+        tray/traypanelcontroller.cpp)
 ENDIF()
 
 IF( NOT WIN32 AND NOT APPLE )

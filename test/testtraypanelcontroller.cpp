@@ -1,0 +1,71 @@
+/*
+ * SPDX-FileCopyrightText: 2026 PIMHub LTDA
+ * SPDX-License-Identifier: CC0-1.0
+ *
+ * This software is in the public domain, furnished "as is", without technical
+ * support, and with no warranty, express or implied, as to its usefulness for
+ * any purpose.
+ */
+
+#include "tray/traypanelcontroller.h"
+
+#include <QTest>
+
+using namespace OCC;
+
+class TestTrayPanelController : public QObject
+{
+    Q_OBJECT
+
+private:
+    static SyncFileItem item(const SyncInstructions instruction, const SyncFileItem::Direction direction)
+    {
+        auto result = SyncFileItem{};
+        result._file = QStringLiteral("Processos/Cliente/Autos.pdf");
+        result._type = ItemTypeFile;
+        result._instruction = instruction;
+        result._direction = direction;
+        result._status = SyncFileItem::Success;
+        return result;
+    }
+
+private Q_SLOTS:
+    void kindFollowsWhatHappened()
+    {
+        using Kind = RecentFile::Kind;
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Up)), Kind::Sent);
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_SYNC, SyncFileItem::Up)), Kind::Sent);
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down)), Kind::Received);
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_SYNC, SyncFileItem::Down)), Kind::Updated);
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_RENAME, SyncFileItem::Up)), Kind::Renamed);
+    }
+
+    void whatIsNotASynchronizedFileStaysOut()
+    {
+        QVERIFY(!TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_REMOVE, SyncFileItem::Down)));
+
+        auto folder = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down);
+        folder._type = ItemTypeDirectory;
+        QVERIFY(!TrayPanelController::kindOf(folder));
+
+        auto failed = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Up);
+        failed._status = SyncFileItem::NormalError;
+        QVERIFY(!TrayPanelController::kindOf(failed));
+
+        auto madeAvailable = item(CSYNC_INSTRUCTION_SYNC, SyncFileItem::Down);
+        madeAvailable._type = ItemTypeVirtualFileDownload;
+        QVERIFY(!TrayPanelController::kindOf(madeAvailable));
+        madeAvailable._type = ItemTypeVirtualFileDehydration;
+        QVERIFY(!TrayPanelController::kindOf(madeAvailable));
+    }
+
+    void aNewOnlinePlaceholderCounts()
+    {
+        auto placeholder = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down);
+        placeholder._type = ItemTypeVirtualFile;
+        QCOMPARE(TrayPanelController::kindOf(placeholder), RecentFile::Kind::Received);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestTrayPanelController)
+#include "testtraypanelcontroller.moc"

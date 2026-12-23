@@ -7,11 +7,13 @@
 
 #include "accountmanager.h"
 #include "accountstate.h"
+#include "common/utility.h"
 #include "iconjob.h"
 #include "theme.h"
 #include "tray/trayaccountappsmodel.h"
 #include "tray/trayaccountmenupolicy.h"
 #include "tray/trayimageutils.h"
+#include "tray/traypanelcontroller.h"
 #include "tray/usermodel.h"
 
 #include <QAbstractItemModel>
@@ -963,7 +965,9 @@ QVariantList trayMenuState(const QMenu *menu, const Systray *systray)
     return state;
 }
 
-QPoint trayPopupPosition(const QMenu *menu, const QRect &iconRect, const Systray::WindowPosition position)
+} // namespace
+
+QPoint trayPopupPosition(const QSize &popupSize, const QRect &iconRect, const Systray::WindowPosition position)
 {
     const auto cursorScreen = QGuiApplication::screenAt(QCursor::pos());
     const auto trayScreen = iconRect.isValid() && !iconRect.isNull()
@@ -975,27 +979,24 @@ QPoint trayPopupPosition(const QMenu *menu, const QRect &iconRect, const Systray
     }
 
     const auto availableGeometry = screen->availableGeometry();
-    const auto menuSize = menu->sizeHint();
 
     if (position == Systray::WindowPosition::Center) {
         const auto screenCenter = availableGeometry.center();
-        return clampedMenuPosition(screenCenter - QPoint(menuSize.width() / 2, menuSize.height() / 2), menuSize, availableGeometry);
+        return clampedMenuPosition(screenCenter - QPoint(popupSize.width() / 2, popupSize.height() / 2), popupSize, availableGeometry);
     }
 
     const auto trayCenter = iconRect.isValid() && !iconRect.isNull()
         ? iconRect.center()
         : QCursor::pos();
-    auto positionPoint = QPoint(trayCenter.x() - menuSize.width() / 2, trayCenter.y());
+    auto positionPoint = QPoint(trayCenter.x() - popupSize.width() / 2, trayCenter.y());
     if (trayCenter.y() < availableGeometry.center().y()) {
         positionPoint.setY(availableGeometry.top());
     } else {
-        positionPoint.setY(availableGeometry.bottom() - menuSize.height() + 1);
+        positionPoint.setY(availableGeometry.bottom() - popupSize.height() + 1);
     }
 
-    return clampedMenuPosition(positionPoint, menuSize, availableGeometry);
+    return clampedMenuPosition(positionPoint, popupSize, availableGeometry);
 }
-
-} // namespace
 
 void setupQtTrayContextMenu(QMenu *menu, Systray *systray)
 {
@@ -1041,6 +1042,11 @@ bool showQtTrayPopup(Systray *systray, const QRect &iconRect, const Systray::Win
         return false;
     }
 
+    if (Utility::isWindows()) {
+        TrayPanelController::open(systray, iconRect, position);
+        return true;
+    }
+
     hideQtTrayPopup();
 
     const auto menu = new QMenu();
@@ -1055,7 +1061,7 @@ bool showQtTrayPopup(Systray *systray, const QRect &iconRect, const Systray::Win
         menu->deleteLater();
     });
 
-    menu->popup(trayPopupPosition(menu, iconRect, position));
+    menu->popup(trayPopupPosition(menu->sizeHint(), iconRect, position));
     return true;
 }
 
@@ -1064,6 +1070,7 @@ void hideQtTrayPopup()
     if (s_trayPopup) {
         s_trayPopup->close();
     }
+    TrayPanelController::close();
 }
 
 } // namespace OCC

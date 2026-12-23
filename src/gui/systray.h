@@ -246,6 +246,8 @@ private:
 QPalette nativeMenuIconPalette(const QMenu *menu);
 void setupQtTrayContextMenu(QMenu *menu, Systray *systray);
 bool showQtTrayPopup(Systray *systray, const QRect &iconRect, Systray::WindowPosition position);
+/** @brief Where a popup of this size opens for a tray icon, inside the available area of its screen. */
+QPoint trayPopupPosition(const QSize &popupSize, const QRect &iconRect, Systray::WindowPosition position);
 void hideQtTrayPopup();
 #endif
 

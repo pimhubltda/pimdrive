@@ -13,6 +13,11 @@ produto da Nextcloud GmbH.
   saem de `admin/win/pimdrive/icones_da_bandeja.py` (`python3 admin/win/pimdrive/icones_da_bandeja.py`, com o shapely);
   o selo fica separado do logo por um vão transparente, que aparece bem na barra clara e na escura. `white` e `black`
   são os da opção de ícones monocromáticos.
+- **O painel ao lado do relógio** (pedido de 23/12/2026, a opção A): um clique no ícone abre o estado, os cinco últimos
+  arquivos e os botões Abrir pasta, Abrir o Hub, Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
+  sempre. O nome do arquivo abre o arquivo, e o nome do cliente, a pasta dele. No Windows, entra no lugar do menu do
+  Nextcloud. `src/gui/tray/traypanel.*` só desenha, `traypanelcontroller.*` liga ao programa e `recentfiles.*` guarda a
+  lista em `arquivos-recentes.json`, na pasta dos dados (na primeira vez, ela vem do registro da sincronização).
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.
