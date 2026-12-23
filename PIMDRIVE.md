@@ -55,6 +55,11 @@ produto da Nextcloud GmbH.
 - **O arquivo solto numa pasta que está só na nuvem** (23/12/2026): o sincronizador não olha dentro dela. O arquivo ficava
   parado ali e, se foi movido, contava como apagado onde estava. Agora, antes de sincronizar, o programa abre a pasta
   (`src/gui/onlinefolderopener.*`): quem pede ao Windows é outro processo, porque o próprio programa é quem responde.
+- **O tempo até o Hub** (23/12/2026: "Quero que o PIMDrive seja rápido na sincronização igual ao OneDrive"): o que muda no
+  computador chega ao Hub em até 2 segundos, e o que muda no site chega ao computador em cerca de meio segundo. O programa
+  esperava de 10 a 16 segundos depois de uma exclusão: no Windows, a primeira passada para no meio para conferir se o arquivo
+  não foi só movido, e a segunda só vinha no próximo ciclo. Agora ela vem em 0,6 segundo. Todos os tempos ficam num lugar só,
+  `src/gui/syncdelay.h`, com os testes em `test/testfolderman.cpp` e `test/testsynccfapi.cpp`.
 - **Os testes:** `.github/workflows/pimdrive-testes.yml` compila no Linux e roda os testes do motor da sincronização e do
   painel a cada envio ao ramo `pimdrive`; `pimdrive-testes-windows.yml` roda no Windows os dos arquivos sob demanda.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
