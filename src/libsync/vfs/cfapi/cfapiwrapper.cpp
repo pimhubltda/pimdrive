@@ -573,6 +573,9 @@ updatePlaceholderState(const QString &path, const OCC::SyncFileItem &item, const
                                             updateFlags,
                                             nullptr,
                                             nullptr);
+    if (result != S_OK) {
+        qCWarning(lcCfApiWrapper) << "Could not update the placeholder" << path << ":" << QString::fromWCharArray(_com_error(result).ErrorMessage());
+    }
 
     // Pin state tends to be lost on updates, so restore it every time
     if (!setPinState(path, previousPinState, OCC::CfApiWrapper::NoRecurse)) {

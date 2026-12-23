@@ -58,6 +58,28 @@ private Q_SLOTS:
         QVERIFY(!TrayPanelController::kindOf(madeAvailable));
     }
 
+    void aFolderWithItsContentOnlineCounts()
+    {
+        using Kind = RecentFile::Kind;
+        auto folder = item(CSYNC_INSTRUCTION_UPDATE_METADATA, SyncFileItem::Down);
+        folder._type = ItemTypeVirtualDirectory;
+        QCOMPARE(TrayPanelController::kindOfOnlineFolder(folder), Kind::Updated);
+        folder._instruction = CSYNC_INSTRUCTION_NEW;
+        QCOMPARE(TrayPanelController::kindOfOnlineFolder(folder), Kind::Received);
+        QVERIFY(!TrayPanelController::kindOf(folder));
+
+        folder._instruction = CSYNC_INSTRUCTION_UPDATE_VFS_METADATA;
+        QVERIFY(!TrayPanelController::kindOfOnlineFolder(folder));
+        folder._instruction = CSYNC_INSTRUCTION_NEW;
+        folder._direction = SyncFileItem::Up;
+        QVERIFY(!TrayPanelController::kindOfOnlineFolder(folder));
+
+        // The files of an ordinary folder are announced one by one.
+        auto ordinary = item(CSYNC_INSTRUCTION_UPDATE_METADATA, SyncFileItem::Down);
+        ordinary._type = ItemTypeDirectory;
+        QVERIFY(!TrayPanelController::kindOfOnlineFolder(ordinary));
+    }
+
     void theTrashIsAPageOfTheSite()
     {
         const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/pimdrive/?pasta=lixeira")};

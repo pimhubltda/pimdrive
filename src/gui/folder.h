@@ -499,6 +499,10 @@ private Q_SLOTS:
 
     void slotLogPropagationStart();
 
+    void slotAnnounceOnlineFolders(const OCC::SyncFileItemVector &items);
+
+    void createTrashShortcut();
+
     /** Adds this folder to the list of scheduled folders in the
      *  FolderMan.
      */
@@ -636,6 +640,9 @@ private:
     bool _hasSwitchedToVfs = false;
 
     bool _silenceErrorsUntilNextSync = false;
+
+    /// PIMHub LTDA: whether this run of the client already made sure that the shortcut to the deleted files is there
+    bool _hasTrashShortcut = false;
 
 #ifdef Q_OS_MACOS
     /** Whether this folder needs the user to re-approve access for macOS sandbox.

@@ -21,6 +21,8 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
+#include "trashshortcut.h"
+#include "tray/traypanelcontroller.h"
 #include "theme.h"
 #include "filesystem.h"
 #include "localdiscoverytracker.h"
@@ -117,6 +119,7 @@ Folder::Folder(const FolderDefinition &definition,
     connect(_engine.data(), &SyncEngine::seenLockedFile, FolderMan::instance(), &FolderMan::slotSyncOnceFileUnlocks);
     connect(_engine.data(), &SyncEngine::aboutToPropagate,
         this, &Folder::slotLogPropagationStart);
+    connect(_engine.data(), &SyncEngine::aboutToPropagate, this, &Folder::slotAnnounceOnlineFolders);
     connect(_engine.data(), &SyncEngine::syncError, this, &Folder::slotSyncError);
 
     connect(_engine.data(), &SyncEngine::addErrorToGui, this, &Folder::slotAddErrorToGui);
@@ -1404,6 +1407,7 @@ void Folder::slotSyncFinished(bool success)
         if (_engine->lastLocalDiscoveryStyle() == LocalDiscoveryStyle::FilesystemOnly) {
             _timeSinceLastFullLocalDiscovery.start();
         }
+        createTrashShortcut();
     }
 
     Q_EMIT syncStateChange();
@@ -1605,6 +1609,31 @@ void Folder::postExistingFolderNowBigActivity(const QString &folderPath) const
 
     const auto user = UserModel::instance()->findUserForAccount(_accountState.data());
     user->slotAddNotification(this, existingFolderNowBigActivity);
+}
+
+void Folder::createTrashShortcut()
+{
+#ifdef Q_OS_WIN
+    if (_hasTrashShortcut || remotePath() != QLatin1String("/")) {
+        return;
+    }
+    _hasTrashShortcut = TrashShortcut::write(path(), TrayPanelController::trashUrl(_accountState->account()->url()));
+    // Without this, Explorer shows it as waiting for the synchronization.
+    if (_hasTrashShortcut && _vfs && _vfs->mode() == Vfs::WindowsCfApi && !_vfs->setPinState(QLatin1String(trashShortcutFileName), PinState::Excluded)) {
+        qCWarning(lcFolder) << "Could not set the pin state of the shortcut to the deleted files";
+    }
+#endif
+}
+
+void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
+{
+    // A folder that is new because it was removed here comes back with a message, and is not news.
+    for (const auto &item : items) {
+        if (item->_type == ItemTypeVirtualDirectory && item->_direction == SyncFileItem::Down && item->_errorString.isEmpty()
+            && (item->_instruction == CSYNC_INSTRUCTION_NEW || item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA)) {
+            Q_EMIT ProgressDispatcher::instance()->onlineFolderChanged(alias(), item);
+        }
+    }
 }
 
 void Folder::slotLogPropagationStart()

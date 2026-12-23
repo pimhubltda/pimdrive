@@ -133,6 +133,7 @@ if(NOT APPLE)
     nextcloud_add_test(TrayPanel)
     set_tests_properties(TrayPanelTest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     nextcloud_add_test(TrayPanelController)
+    nextcloud_add_test(TrashShortcut)
 endif()
 
 if(WIN32)

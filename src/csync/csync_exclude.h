@@ -43,6 +43,12 @@ enum CSYNC_EXCLUDE_TYPE {
 class ExcludedFilesTest;
 class QFile;
 
+namespace OCC
+{
+/** PIMHub LTDA: the shortcut to the deleted files, which the client keeps at the top of the synchronization folder. */
+constexpr auto trashShortcutFileName = "Lixeira.url";
+}
+
 /**
  * Manages file/directory exclusion.
  *

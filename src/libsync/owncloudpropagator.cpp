@@ -537,10 +537,11 @@ void OwncloudPropagator::markChangedFoldersInSync()
         const auto localPath = fullLocalPath(folder);
         auto record = SyncJournalFileRecord{};
         if (!_journal->getFileRecord(folder, &record) || !record.isValid() || record._type != ItemTypeDirectory || !FileSystem::fileExists(localPath)
-            || localPathContainsSymlink(folder) || vfs->isPlaceHolderInSync(localPath)) {
+            || localPathContainsSymlink(folder) || vfs->isFolderInSync(localPath)) {
             continue;
         }
-        if (const auto result = vfs->updatePlaceholderMarkInSync(localPath, *SyncFileItem::fromSyncJournalFileRecord(record)); !result) {
+        const auto item = SyncFileItem::fromSyncJournalFileRecord(record);
+        if (const auto result = vfs->convertToPlaceholder(localPath, *item, {}, Vfs::UpdateMetadataType::DatabaseMetadata); !result) {
             qCWarning(lcPropagator) << "Could not mark the folder as synchronized" << folder << result.error();
             continue;
         }
@@ -1919,7 +1920,15 @@ void PropagateIgnoreJob::start()
 void PropagateVfsUpdateMetadataJob::start()
 {
     const auto fullFileName = propagator()->fullLocalPath(_item->_file);
-    const auto result = propagator()->syncOptions()._vfs->updatePlaceholderMarkInSync(fullFileName, *_item);
+    const auto &vfs = propagator()->syncOptions()._vfs;
+    if (_item->isDirectory() && propagator()->localPathContainsSymlink(_item->_file)) {
+        qCWarning(lcPropagator()) << "Do not update folder metadata through a symlink" << _item->_file;
+        done(SyncFileItem::Success, {}, {});
+        return;
+    }
+    // An ordinary folder has to become a placeholder first.
+    const auto result = _item->isDirectory() ? vfs->convertToPlaceholder(fullFileName, *_item, {}, Vfs::UpdateMetadataType::DatabaseMetadata)
+                                             : vfs->updatePlaceholderMarkInSync(fullFileName, *_item);
     Q_EMIT propagator()->touchedFile(fullFileName);
     if (!result) {
         qCWarning(lcPropagator()) << "error when updating VFS metadata" << result.error();

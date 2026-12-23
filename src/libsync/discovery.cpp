@@ -2035,11 +2035,15 @@ void ProcessDirectoryJob::processFileFinalize(
         }
     }
 
-    if (_discoveryData->_syncOptions._vfs && _discoveryData->_syncOptions._vfs->mode() != OCC::Vfs::Off &&
-        (item->_type == CSyncEnums::ItemTypeFile || item->_type == CSyncEnums::ItemTypeDirectory) &&
-        item->_instruction == CSyncEnums::CSYNC_INSTRUCTION_NONE &&
-        !_discoveryData->_syncOptions._vfs->isPlaceHolderInSync(_discoveryData->_localDir + path._local)) {
-        item->_instruction = CSyncEnums::CSYNC_INSTRUCTION_UPDATE_VFS_METADATA;
+    if (const auto &vfs = _discoveryData->_syncOptions._vfs;
+        vfs && vfs->mode() != OCC::Vfs::Off && item->_instruction == CSyncEnums::CSYNC_INSTRUCTION_NONE) {
+        // PIMHub LTDA: also the folders and files that are only online, and the folders that are no longer placeholders.
+        // One of them is enough for Explorer to show all the folders above it as pending.
+        const auto localPath = QString{_discoveryData->_localDir + path._local};
+        const auto isFile = item->_type == CSyncEnums::ItemTypeFile || item->_type == CSyncEnums::ItemTypeVirtualFile;
+        if ((item->isDirectory() && !vfs->isFolderInSync(localPath)) || (isFile && !vfs->isPlaceHolderInSync(localPath))) {
+            item->_instruction = CSyncEnums::CSYNC_INSTRUCTION_UPDATE_VFS_METADATA;
+        }
     }
 
     if (_discoveryData->_syncOptions._vfs && _discoveryData->_syncOptions._vfs->mode() != OCC::Vfs::Off &&

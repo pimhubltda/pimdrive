@@ -167,6 +167,25 @@ private Q_SLOTS:
         QVERIFY(recent.latest(100).isEmpty());
     }
 
+    void aFolderIsRememberedAsOne()
+    {
+        const auto directory = QTemporaryDir{};
+        const auto storage = directory.filePath("lista.json");
+        const auto folder = QStringLiteral("Processos/A/Processo 1");
+        QVERIFY(QDir(directory.path()).mkpath(folder));
+        {
+            auto recent = RecentFiles{storage};
+            recent.add({directory.path(), folder, RecentFile::Kind::Received, QDateTime::currentDateTime(), 1, true});
+            recent.add({directory.path(), folder, RecentFile::Kind::Updated, QDateTime::currentDateTime(), 1, true});
+        }
+        const auto latest = RecentFiles{storage}.latest(5);
+        QCOMPARE(latest.size(), 1);
+        QVERIFY(latest.constFirst().isFolder);
+        QCOMPARE(latest.constFirst().kind, RecentFile::Kind::Updated);
+        QCOMPARE(latest.constFirst().fileName(), "Processo 1");
+        QCOMPARE(latest.constFirst().place().name, "A");
+    }
+
     void deletionsStayAndAreGroupedByPlace()
     {
         const auto directory = QTemporaryDir{};

@@ -39,6 +39,7 @@ public:
     Result<Vfs::ConvertToPlaceholderResult, QString> updatePlaceholderMarkInSync(const QString &filePath, const SyncFileItem &item) override;
 
     [[nodiscard]] bool isPlaceHolderInSync(const QString &filePath) const override;
+    [[nodiscard]] bool isFolderInSync(const QString &folderPath) const override;
 
     Result<void, QString> createPlaceholder(const SyncFileItem &item) override;
     Result<void, QString> createPlaceholders(const QList<SyncFileItemPtr> &items) override;

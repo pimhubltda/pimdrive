@@ -209,6 +209,12 @@ bool VfsCfApi::isPlaceHolderInSync(const QString &filePath) const
     return cfapi::isPlaceHolderInSync(filePath);
 }
 
+bool VfsCfApi::isFolderInSync(const QString &folderPath) const
+{
+    const auto info = cfapi::findPlaceholderInfo(FileSystem::longWinPath(QDir::toNativeSeparators(folderPath)));
+    return info && info->InSyncState == CF_IN_SYNC_STATE_IN_SYNC;
+}
+
 Result<void, QString> VfsCfApi::createPlaceholder(const SyncFileItem &item)
 {
     Q_ASSERT(params().filesystemPath.endsWith('/'));

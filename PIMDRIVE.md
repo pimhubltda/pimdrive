@@ -30,6 +30,17 @@ produto da Nextcloud GmbH.
   quando elas não tinham mudado no servidor. Agora há um trabalho por pasta (`BulkPropagatorDownloadJob::accepts`). E a
   pasta em que algo mudou é marcada como sincronizada no fim (`OwncloudPropagator::markChangedFoldersInSync`): antes, o
   Explorador a mostrava com as setas até a próxima conferência completa, de hora em hora.
+- **As pastas que o Windows desligou do PIMDrive** (23/12/2026: quase todas as pastas dos clientes com as setas azuis,
+  com tudo sincronizado): ao desinstalar o pacote, o Windows transforma em comuns as pastas e os arquivos que ficam no
+  computador. A versão nova só religava as que mudavam, e para o Explorador basta uma pasta comum, ou marcada como não
+  sincronizada, para todas as de cima ficarem com as setas. Agora a conferência completa (ao abrir e de hora em hora)
+  religa todas (`Vfs::isFolderInSync`, em `ProcessDirectoryJob::processFileFinalize`), também as que estão só na nuvem.
+- **O processo só na nuvem no painel** (23/12/2026: os documentos do PIMTransfer não apareciam): dessas pastas, o
+  sincronizador sabe que algo mudou, mas não quais arquivos. O painel mostra a pasta do processo, e o clique a abre
+  (`ProgressDispatcher::onlineFolderChanged`).
+- **A Lixeira no Explorador** (23/12/2026): o atalho `Lixeira.url`, ao lado de Processos, abre a Lixeira do Hub
+  (`src/gui/trashshortcut.*`; conferido na 1ª sincronização depois de abrir). É um atalho, e não uma pasta: o que se
+  apaga ou se move numa pasta do Explorador vale para o Hub. Ele fica fora da sincronização (`csync_exclude.cpp`).
 - **Os testes:** `.github/workflows/pimdrive-testes.yml` compila no Linux e roda os testes do motor da sincronização e do
   painel a cada envio ao ramo `pimdrive`; `pimdrive-testes-windows.yml` roda no Windows os dos arquivos sob demanda.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud

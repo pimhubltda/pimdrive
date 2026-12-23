@@ -172,6 +172,12 @@ private:
         }
     }
 
+    static bool isInSync(FakeFolder &fakeFolder, const QString &path)
+    {
+        const auto state = placeholderState(fakeFolder.localPath() + path);
+        return state != CF_PLACEHOLDER_STATE_INVALID && (state & CF_PLACEHOLDER_STATE_PLACEHOLDER) && (state & CF_PLACEHOLDER_STATE_IN_SYNC);
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -1654,6 +1660,93 @@ private Q_SLOTS:
         for (const auto &folder : folders) {
             QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
         }
+    }
+
+    void testFoldersKeptByAnUninstallAreInSyncAgain()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}, FileInfo{u"Bia"_s}, FileInfo{u"Caio"_s}}}}}};
+        const auto vfs = setupVfs(fakeFolder);
+        const auto folders = QStringList{u"Processos"_s, u"Processos/Ana"_s, u"Processos/Bia"_s, u"Processos/Caio"_s};
+        const auto files = QStringList{u"Processos/Ana/1.pdf"_s, u"Processos/Bia/2.pdf"_s, u"Processos/Caio/3.pdf"_s};
+        for (const auto &file : files) {
+            fakeFolder.remoteModifier().insert(file);
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        fakeFolder.remoteModifier().remove(files.constLast());
+        for (const auto &file : files.first(2)) {
+            triggerDownload(fakeFolder, file.toUtf8());
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &folder : folders) {
+            QVERIFY2(isInSync(fakeFolder, folder), qPrintable(folder));
+        }
+
+        // When the package is removed, Windows turns what stays on the computer into ordinary files and folders.
+        vfs->stop();
+        vfs->unregisterFolder();
+        setupVfs(fakeFolder);
+        for (const auto &path : folders + files.first(2)) {
+            QVERIFY2(QFileInfo::exists(fakeFolder.localPath() + path), qPrintable(path));
+            QVERIFY2(!isInSync(fakeFolder, path), qPrintable(path));
+        }
+
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &path : folders + files.first(2)) {
+            QVERIFY2(isInSync(fakeFolder, path), qPrintable(path));
+        }
+        QCOMPARE(fakeFolder.currentLocalState(), fakeFolder.currentRemoteState());
+
+        ItemCompletedSpy completeSpy(fakeFolder);
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &folder : folders) {
+            QVERIFY2(itemInstruction(completeSpy, folder, CSYNC_INSTRUCTION_NONE), qPrintable(folder));
+        }
+    }
+
+    void testWhatIsOnlyOnlineIsInSyncAgain()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Ana"_s}}}};
+        setupVfs(fakeFolder);
+        const auto folder = u"Ana/Processo"_s;
+        const auto file = u"Ana/1.pdf"_s;
+        fakeFolder.remoteModifier().mkdir(folder);
+        fakeFolder.remoteModifier().insert(u"Ana/Processo/2.pdf"_s);
+        fakeFolder.remoteModifier().insert(file);
+        QVERIFY(fakeFolder.syncOnce());
+        CFVERIFY_VIRTUAL(fakeFolder, file);
+
+        for (const auto &path : {folder, file}) {
+            QVERIFY(isInSync(fakeFolder, path));
+            const auto handle = cfapi::handleForPath(QDir::toNativeSeparators(fakeFolder.localPath() + path));
+            QVERIFY(handle);
+            QCOMPARE(CfSetInSyncState(handle.get(), CF_IN_SYNC_STATE_NOT_IN_SYNC, CF_SET_IN_SYNC_FLAG_NONE, nullptr), S_OK);
+            QVERIFY(!isInSync(fakeFolder, path));
+        }
+
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &path : {folder, file}) {
+            QVERIFY2(isInSync(fakeFolder, path), qPrintable(path));
+        }
+        // Nothing was brought to the computer because of that.
+        CFVERIFY_VIRTUAL(fakeFolder, file);
+        QVERIFY(placeholderState(fakeFolder.localPath() + folder) & CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK);
+        QCOMPARE(dbRecord(fakeFolder, folder)._type, ItemTypeVirtualDirectory);
+    }
+
+    void testTheTrashShortcutIsNotPending()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Ana"_s}}}};
+        const auto vfs = setupVfs(fakeFolder);
+        const auto name = u"Lixeira.url"_s;
+        fakeFolder.localModifier().insert(name);
+        QVERIFY(vfs->setPinState(name, PinState::Excluded));
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.currentRemoteState().find(name));
+        const auto attributes = GetFileAttributesW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(fakeFolder.localPath() + name).utf16()));
+        QVERIFY(attributes != INVALID_FILE_ATTRIBUTES);
+        // Both together mean excluded, and Explorer shows no arrows.
+        QVERIFY(attributes & FILE_ATTRIBUTE_PINNED);
+        QVERIFY(attributes & FILE_ATTRIBUTE_UNPINNED);
     }
 
     void testFolderReplacedByJunctionBeforePropagation()

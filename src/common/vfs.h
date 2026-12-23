@@ -213,6 +213,14 @@ public:
 
     [[nodiscard]] virtual bool isPlaceHolderInSync(const QString &filePath) const = 0;
 
+    /**
+     * Whether the system shows the folder as synchronized.
+     *
+     * PIMHub LTDA: unlike isPlaceHolderInSync(), an ordinary folder does not count. Windows turns the folders that stay
+     * on the computer into ordinary ones when the package is uninstalled.
+     */
+    [[nodiscard]] virtual bool isFolderInSync(const QString &folderPath) const { Q_UNUSED(folderPath) return true; }
+
     /// Create a new dehydrated placeholder. Called from PropagateDownload.
     [[nodiscard]] virtual Result<void, QString> createPlaceholder(const SyncFileItem &item) = 0;
 

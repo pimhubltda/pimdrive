@@ -75,6 +75,7 @@ void TrayPanelController::startRecording()
     const auto storagePath = QDir(ConfigFile().configPath()).filePath(QStringLiteral("arquivos-recentes.json"));
     s_recentFiles = new RecentFiles(storagePath, QCoreApplication::instance());
     connect(ProgressDispatcher::instance(), &ProgressDispatcher::itemCompleted, s_recentFiles.data(), &TrayPanelController::recordItem);
+    connect(ProgressDispatcher::instance(), &ProgressDispatcher::onlineFolderChanged, s_recentFiles.data(), &TrayPanelController::recordOnlineFolder);
     connect(AccountManager::instance(), &AccountManager::accountRemoved, s_recentFiles.data(), [] {
         s_recentFiles->clear();
     });
@@ -111,6 +112,21 @@ std::optional<RecentFile::Kind> TrayPanelController::kindOf(const SyncFileItem &
     }
 }
 
+std::optional<RecentFile::Kind> TrayPanelController::kindOfOnlineFolder(const SyncFileItem &item)
+{
+    if (item._type != ItemTypeVirtualDirectory || item._direction != SyncFileItem::Down) {
+        return {};
+    }
+    switch (item._instruction) {
+    case CSYNC_INSTRUCTION_NEW:
+        return RecentFile::Kind::Received;
+    case CSYNC_INSTRUCTION_UPDATE_METADATA:
+        return RecentFile::Kind::Updated;
+    default:
+        return {};
+    }
+}
+
 QUrl TrayPanelController::trashUrl(const QUrl &server)
 {
     return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
@@ -128,6 +144,17 @@ void TrayPanelController::recordItem(const QString &folderAlias, const SyncFileI
     }
     if (const auto kind = kindOf(*item)) {
         s_recentFiles->add({folder->path(), item->destination(), *kind, QDateTime::currentDateTime()});
+    }
+}
+
+void TrayPanelController::recordOnlineFolder(const QString &folderAlias, const SyncFileItemPtr &item)
+{
+    const auto folder = FolderMan::instance()->folder(folderAlias);
+    if (!s_recentFiles || !folder || !item) {
+        return;
+    }
+    if (const auto kind = kindOfOnlineFolder(*item)) {
+        s_recentFiles->add({folder->path(), item->destination(), *kind, QDateTime::currentDateTime(), 1, true});
     }
 }
 

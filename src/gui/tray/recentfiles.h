@@ -14,7 +14,7 @@
 namespace OCC
 {
 
-/** @brief A synchronized file shown in the tray panel. */
+/** @brief A synchronized file shown in the tray panel, or a folder whose content is only online. */
 struct RecentFile
 {
     /** @brief What the synchronization did with the file. */
@@ -38,6 +38,7 @@ struct RecentFile
     Kind kind = Kind::Received;
     QDateTime when;
     int count = 1; //!< More than one for the files deleted together from the same place, which share an entry.
+    bool isFolder = false; //!< Something changed inside the folder, but its files are not known on this computer.
 
     [[nodiscard]] QString path() const;
 

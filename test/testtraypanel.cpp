@@ -95,6 +95,19 @@ private Q_SLOTS:
         QCOMPARE(fileOpened.count(), 1);
     }
 
+    void aFolderOpensToo()
+    {
+        auto state = stateWithFiles(0);
+        state.files.append({QStringLiteral("/PIMDrive"), QStringLiteral("Processos/Cliente/Processo 1"), RecentFile::Kind::Updated, QDateTime::currentDateTime(), 1, true});
+        show(state);
+        auto opened = QSignalSpy{_panel.get(), &TrayPanel::openFileRequested};
+        const auto row = button(QStringLiteral("Processo 1, Atualizado em Cliente"));
+        QVERIFY(row);
+        QTest::mouseClick(row, Qt::LeftButton, {}, QPoint{80, 20});
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.constFirst().constFirst().toString(), QStringLiteral("/PIMDrive/Processos/Cliente/Processo 1"));
+    }
+
     void theFileUnderAPressedButtonStays()
     {
         show(stateWithFiles(2));

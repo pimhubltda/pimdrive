@@ -256,6 +256,7 @@ void RecentFiles::save()
             {QStringLiteral("kind"), kindKey(file.kind)},
             {QStringLiteral("when"), file.when.toUTC().toString(Qt::ISODate)},
             {QStringLiteral("count"), file.count},
+            {QStringLiteral("folder"), file.isFolder},
         });
     }
 
@@ -282,6 +283,7 @@ void RecentFiles::load()
             kindFromKey(entry.value(QStringLiteral("kind")).toString()),
             QDateTime::fromString(entry.value(QStringLiteral("when")).toString(), Qt::ISODate).toLocalTime(),
             std::max(1, entry.value(QStringLiteral("count")).toInt(1)),
+            entry.value(QStringLiteral("folder")).toBool(),
         };
         if (!file.root.isEmpty() && !file.relativePath.isEmpty() && file.when.isValid() && _files.size() < maximumStoredFiles) {
             _files.append(file);
