@@ -112,9 +112,9 @@ private Q_SLOTS:
         recent.add(file(root, QStringLiteral("c.pdf")));
         recent.add(file(root, QString{}));
 
-        QCOMPARE(paths(recent.existingFiles(5)), (QStringList{"c.pdf", "a.pdf", "b.pdf"}));
-        QCOMPARE(recent.existingFiles(5).at(1).kind, RecentFile::Kind::Sent);
-        QCOMPARE(paths(recent.existingFiles(2)), (QStringList{"c.pdf", "a.pdf"}));
+        QCOMPARE(paths(recent.latest(5)), (QStringList{"c.pdf", "a.pdf", "b.pdf"}));
+        QCOMPARE(recent.latest(5).at(1).kind, RecentFile::Kind::Sent);
+        QCOMPARE(paths(recent.latest(2)), (QStringList{"c.pdf", "a.pdf"}));
         QCOMPARE(changed.count(), 4);
     }
 
@@ -131,34 +131,71 @@ private Q_SLOTS:
 
         // Deleted on the computer before the synchronization noticed it.
         QVERIFY(QFile::remove(QDir(root).filePath(QStringLiteral("4.pdf"))));
-        QCOMPARE(paths(recent.existingFiles(5)), (QStringList{"Processos/AB/3.pdf", "Processos/A/2.pdf", "Processos/A/1.pdf"}));
+        QCOMPARE(paths(recent.latest(5)), (QStringList{"Processos/AB/3.pdf", "Processos/A/2.pdf", "Processos/A/1.pdf"}));
 
         // A deleted folder takes its files along, but not those of a folder with a similar name.
         recent.remove(root, QStringLiteral("Processos/A"));
-        QCOMPARE(paths(recent.existingFiles(5)), QStringList{"Processos/AB/3.pdf"});
+        QCOMPARE(paths(recent.latest(5)), QStringList{"Processos/AB/3.pdf"});
 
         auto changed = QSignalSpy{&recent, &RecentFiles::changed};
         recent.remove(root, QStringLiteral("other.pdf"));
         QCOMPARE(changed.count(), 0);
     }
 
-    void replaceAllKeepsTheNewest()
+    void completeKeepsTheEntriesAndTheNewest()
     {
         const auto directory = QTemporaryDir{};
-        const auto root = directory.path();
-        auto files = QList<RecentFile>{};
-        for (auto i = 0; i < RecentFiles::maximumStoredFiles + 5; ++i) {
-            files.append(file(root, QStringLiteral("%1.pdf").arg(i)));
-            createFile(root, files.constLast().relativePath);
+        auto recent = RecentFiles{QString{}};
+        const auto now = QDateTime::currentDateTime();
+        createFile(directory.path(), "a.pdf");
+        recent.add({directory.path(), "a.pdf", RecentFile::Kind::Sent, now.addSecs(-30)});
+
+        auto files = QList<RecentFile>{{directory.path(), "a.pdf", RecentFile::Kind::Updated, now.addDays(-2)}};
+        for (auto number = 0; number < RecentFiles::maximumStoredFiles + 5; ++number) {
+            const auto name = QStringLiteral("%1.pdf").arg(number);
+            createFile(directory.path(), name);
+            files.append({directory.path(), name, RecentFile::Kind::Updated, now.addSecs(-60 * number)});
+        }
+        recent.complete(files);
+
+        const auto latest = recent.latest(100);
+        QCOMPARE(latest.size(), RecentFiles::maximumStoredFiles);
+        QCOMPARE(paths(latest.first(3)), (QStringList{"0.pdf", "a.pdf", "1.pdf"}));
+        QCOMPARE(latest.at(1).kind, RecentFile::Kind::Sent);
+        QCOMPARE(paths(latest).count("a.pdf"), 1);
+        recent.clear();
+        QVERIFY(recent.latest(100).isEmpty());
+    }
+
+    void deletionsStayAndAreGroupedByPlace()
+    {
+        const auto directory = QTemporaryDir{};
+        const auto storage = directory.filePath("lista.json");
+        const auto now = QDateTime::currentDateTime();
+        {
+            auto recent = RecentFiles{storage};
+            for (const auto &name : {"Processos/Maria/X/1.pdf", "Processos/Maria/X/2.pdf", "Processos/Maria/Y/3.pdf"}) {
+                recent.add({directory.path(), name, RecentFile::Kind::Deleted, now});
+            }
+            recent.add({directory.path(), "Prompts/prompt.txt", RecentFile::Kind::Deleted, now});
+            // Received again: only a deletion with an entry of its own is forgotten.
+            createFile(directory.path(), "1.pdf");
+            recent.add({directory.path(), "1.pdf", RecentFile::Kind::Deleted, now});
+            recent.add({directory.path(), "1.pdf", RecentFile::Kind::Received, now});
+            // Much later, from the same place.
+            recent.add({directory.path(), "Processos/Maria/X/4.pdf", RecentFile::Kind::Deleted, now.addSecs(600)});
         }
 
-        auto recent = RecentFiles{QString{}};
-        QVERIFY(recent.isEmpty());
-        recent.replaceAll(files);
-        QCOMPARE(recent.existingFiles(100).size(), RecentFiles::maximumStoredFiles);
-        QCOMPARE(recent.existingFiles(1).constFirst().relativePath, QStringLiteral("0.pdf"));
-        recent.replaceAll({});
-        QVERIFY(recent.isEmpty());
+        const auto files = RecentFiles{storage}.latest(5);
+        QCOMPARE(files.size(), 4);
+        QCOMPARE(files.at(0).fileName(), QStringLiteral("4.pdf"));
+        QCOMPARE(files.at(0).verb(), QStringLiteral("Excluído de"));
+        QCOMPARE(files.at(1).fileName(), QStringLiteral("1.pdf"));
+        QCOMPARE(files.at(1).kind, RecentFile::Kind::Received);
+        QCOMPARE(files.at(2).fileName(), QStringLiteral("prompt.txt"));
+        QCOMPARE(files.at(3).fileName(), QStringLiteral("3 arquivos"));
+        QCOMPARE(files.at(3).verb(), QStringLiteral("Excluídos de"));
+        QCOMPARE(files.at(3).place().name, QStringLiteral("Maria"));
     }
 
     void survivesARestart()
@@ -173,7 +210,7 @@ private Q_SLOTS:
             recent.add({root, QStringLiteral("Petição.docx"), RecentFile::Kind::Updated, when});
         }
 
-        const auto files = RecentFiles{storage}.existingFiles(5);
+        const auto files = RecentFiles{storage}.latest(5);
         QCOMPARE(files.size(), 1);
         QCOMPARE(files.constFirst().fileName(), QStringLiteral("Petição.docx"));
         QCOMPARE(files.constFirst().kind, RecentFile::Kind::Updated);
@@ -188,7 +225,7 @@ private Q_SLOTS:
         QVERIFY(damaged.open(QIODevice::WriteOnly));
         damaged.write("[{\"root\":\"/x\"},{\"path\":");
         damaged.close();
-        QVERIFY(RecentFiles{storage}.existingFiles(5).isEmpty());
+        QVERIFY(RecentFiles{storage}.latest(5).isEmpty());
     }
 };
 

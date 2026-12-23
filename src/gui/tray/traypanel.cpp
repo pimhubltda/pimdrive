@@ -408,7 +408,7 @@ public:
         setMouseTracking(true);
         setCursor(Qt::PointingHandCursor);
         connect(this, &QAbstractButton::clicked, this, [this] {
-            if (_placePressed) {
+            if (_placePressed || _file.kind == RecentFile::Kind::Deleted) {
                 Q_EMIT _panel->openPlaceRequested(_file.place().path);
             } else {
                 Q_EMIT _panel->openFileRequested(_file.path());
@@ -455,7 +455,7 @@ protected:
         const auto left = textLeft();
         const auto textWidth = width() - left - sideMargin;
         painter.setFont(fontOfSize(this, fileFontSize));
-        painter.setPen(colors.text);
+        painter.setPen(_file.kind == RecentFile::Kind::Deleted ? colors.secondary : colors.text);
         painter.drawText(QRect{left, fileRowPadding, textWidth, fileNameHeight}, Qt::AlignVCenter | Qt::AlignLeft,
             painter.fontMetrics().elidedText(_file.fileName(), Qt::ElideMiddle, textWidth));
 

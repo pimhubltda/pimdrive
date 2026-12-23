@@ -23,6 +23,7 @@ struct RecentFile
         Received,
         Updated,
         Renamed,
+        Deleted,
     };
 
     /** @brief The folder named next to a file, which opens when its name is clicked. */
@@ -36,8 +37,11 @@ struct RecentFile
     QString relativePath; //!< Path below the synchronization folder, with forward slashes.
     Kind kind = Kind::Received;
     QDateTime when;
+    int count = 1; //!< More than one for the files deleted together from the same place, which share an entry.
 
     [[nodiscard]] QString path() const;
+
+    /** @brief The name of the file, or how many files the entry stands for. */
     [[nodiscard]] QString fileName() const;
 
     /** @brief Describes the synchronization as a prefix for the place, such as "Enviado para". */
@@ -70,18 +74,19 @@ public:
     explicit RecentFiles(const QString &storagePath, QObject *parent = nullptr);
     ~RecentFiles() override;
 
+    /** @brief Puts the file first. Files deleted together from the same place become one entry. */
     void add(const RecentFile &file);
 
     /** @brief Forgets the file, or every file below the folder, with this path. */
     void remove(const QString &root, const QString &relativePath);
 
-    /** @brief Exchanges the list for these files, given newest first. */
-    void replaceAll(const QList<RecentFile> &files);
+    /** @brief Adds the files that the list does not have, ordered by time, without replacing any entry. */
+    void complete(const QList<RecentFile> &files);
 
-    [[nodiscard]] bool isEmpty() const;
+    void clear();
 
-    /** @brief The most recent files that still exist, newest first. */
-    [[nodiscard]] QList<RecentFile> existingFiles(int limit) const;
+    /** @brief The most recent entries whose file still exists, and the deletions, newest first. */
+    [[nodiscard]] QList<RecentFile> latest(int limit) const;
 
     void save();
 

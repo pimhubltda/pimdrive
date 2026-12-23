@@ -48,6 +48,7 @@
 #include <QProcess>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QPointer>
 #include <QStorageInfo>
 #include <qtextcodec.h>
 
@@ -548,6 +549,13 @@ void SyncEngine::startSync()
         Q_EMIT syncError(QStringLiteral("Unable to find local sync folder."), ErrorCategory::GenericError);
         finalize(false);
         return;
+    }
+
+    if (_syncOptions._maximumUnconfirmedServerDeletions >= 0 && localFolderWasEmptied()) {
+        // PIMHub LTDA: Windows can take the files on demand away with the registration of the folder, when the package
+        // is uninstalled. The journal stays, and the missing files would count as deleted by the user.
+        qCWarning(lcEngine) << "The synchronization folder lost all its files, bringing them back from the server:" << _localPath;
+        _journal->clearFileTable();
     }
 
     // Check free size on disk first.
@@ -1161,6 +1169,53 @@ bool SyncEngine::shouldRestartSync() const
     return false;
 }
 
+bool SyncEngine::localFolderWasEmptied() const
+{
+    auto knowsFiles = false;
+    auto anyExists = false;
+    const auto listed = _journal->listFilesInPath({}, [this, &knowsFiles, &anyExists](const SyncJournalFileRecord &record) {
+        knowsFiles = true;
+        anyExists = anyExists || FileSystem::fileExists(_localPath + record.path());
+    });
+    return listed && knowsFiles && !anyExists;
+}
+
+QSet<QString> SyncEngine::serverDeletions() const
+{
+    auto files = QSet<QString>{};
+    for (const auto &item : std::as_const(_syncItems)) {
+        if (item->_instruction != CSYNC_INSTRUCTION_REMOVE || item->_direction != SyncFileItem::Up) {
+            continue;
+        }
+        if (!item->isDirectory()) {
+            files.insert(item->_file);
+            continue;
+        }
+        const auto listed = _journal->getFilesBelowPath(item->_file.toUtf8(), [&files](const SyncJournalFileRecord &record) {
+            if (!record.isDirectory()) {
+                files.insert(record.path());
+            }
+        });
+        if (!listed) {
+            qCWarning(lcEngine) << "Could not list the files of a deleted folder:" << item->_file;
+        }
+    }
+    return files;
+}
+
+void SyncEngine::restoreServerDeletionsOnNextSync()
+{
+    for (const auto &item : std::as_const(_syncItems)) {
+        if (item->_instruction != CSYNC_INSTRUCTION_REMOVE || item->_direction != SyncFileItem::Up) {
+            continue;
+        }
+        _journal->schedulePathForRemoteDiscovery(item->_file);
+        if (!_journal->deleteFileRecord(item->_file, item->isDirectory())) {
+            qCWarning(lcEngine) << "Could not forget a file to restore:" << item->_file;
+        }
+    }
+}
+
 bool SyncEngine::handleMassDeletion()
 {
     const auto displayDialog = ConfigFile().promptDeleteFiles() && !_syncOptions.isCmd();
@@ -1184,8 +1239,10 @@ bool SyncEngine::handleMassDeletion()
         }
     }
     const auto filesDeletedThresholdExceeded = deletionCounter > ConfigFile().deleteFilesThreshold();
+    const auto maximumServerDeletions = _syncOptions._maximumUnconfirmedServerDeletions;
+    const auto confirmServerDeletions = maximumServerDeletions >= 0 && serverDeletions().size() > maximumServerDeletions;
 
-    if ((allFilesDeleted || filesDeletedThresholdExceeded) && displayDialog) {
+    if (confirmServerDeletions || ((allFilesDeleted || filesDeletedThresholdExceeded) && displayDialog)) {
         qCWarning(lcEngine) << "Many files are going to be deleted, asking the user";
         int side = 0; // > 0 means more deleted on the server.  < 0 means more deleted on the client
         for (const auto &it : std::as_const(_syncItems)) {
@@ -1193,9 +1250,15 @@ bool SyncEngine::handleMassDeletion()
                 side += it->_direction == SyncFileItem::Down ? 1 : -1;
             }
         }
+        const auto direction = confirmServerDeletions || side < 0 ? SyncFileItem::Up : SyncFileItem::Down;
 
-        promptUserBeforePropagation([this, side](auto &&callback){
-            Q_EMIT aboutToRemoveAllFiles(side >= 0 ? SyncFileItem::Down : SyncFileItem::Up, callback);
+        promptUserBeforePropagation([this, direction](auto &&callback) {
+            Q_EMIT aboutToRemoveAllFiles(direction, [self = QPointer{this}, direction, callback](const bool cancel) {
+                if (self && cancel && direction == SyncFileItem::Up) {
+                    self->restoreServerDeletionsOnNextSync();
+                }
+                callback(cancel);
+            });
         });
         return true;
     }

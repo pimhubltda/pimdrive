@@ -12,6 +12,7 @@
 #include "syncenginetestutils.h"
 #include <syncengine.h>
 #include <configfile.h>
+#include "common/vfs.h"
 
 using namespace OCC;
 
@@ -341,7 +342,139 @@ private Q_SLOTS:
         QCOMPARE(aboutToRemoveAllFilesCalled, 0); // But we did not show the popup
     }
 
+    void testEmptiedFolderIsFilledAgain_data()
+    {
+        QTest::addColumn<bool>("filesOnDemand");
+        QTest::newRow("files") << false;
+        QTest::newRow("files on demand") << true;
+    }
 
+    /*
+     * Everything disappears from the synchronization folder while the journal stays, as when Windows removes the
+     * files on demand of an uninstalled package: nothing may be deleted on the server.
+     */
+    void testEmptiedFolderIsFilledAgain()
+    {
+        QFETCH(bool, filesOnDemand);
+        FakeFolder fakeFolder{FileInfo{}};
+        if (filesOnDemand) {
+            fakeFolder.switchToVfs(QSharedPointer<Vfs>(createVfsFromPlugin(Vfs::WithSuffix).release()));
+        }
+        limitServerDeletions(fakeFolder, 3);
+        for (const auto &folder : {"A", "B"}) {
+            fakeFolder.remoteModifier().mkdir(folder);
+            for (auto number = 0; number < 5; ++number) {
+                fakeFolder.remoteModifier().insert(QStringLiteral("%1/%2.pdf").arg(QLatin1String(folder)).arg(number));
+            }
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        const auto initialLocalState = fakeFolder.currentLocalState();
+        const auto initialRemoteState = fakeFolder.currentRemoteState();
+
+        QSignalSpy question(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles);
+        const auto deletions = countDeletions(fakeFolder);
+        fakeFolder.localModifier().remove("A");
+        fakeFolder.localModifier().remove("B");
+
+        QVERIFY(fakeFolder.syncOnce());
+        QCOMPARE(question.count(), 0);
+        QCOMPARE(*deletions, 0);
+        QCOMPARE(fakeFolder.currentLocalState(), initialLocalState);
+        QCOMPARE(fakeFolder.currentRemoteState(), initialRemoteState);
+    }
+
+    void testManyServerDeletionsKeep()
+    {
+        FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+        limitServerDeletions(fakeFolder, 3);
+        const auto initialRemoteState = fakeFolder.currentRemoteState();
+        const auto deletions = countDeletions(fakeFolder);
+        auto questions = 0;
+        connect(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles, this, [&questions](SyncFileItem::Direction direction, const std::function<void(bool)> &callback) {
+            ++questions;
+            QCOMPARE(direction, SyncFileItem::Up);
+            callback(true);
+        });
+
+        fakeFolder.localModifier().remove("A");
+        fakeFolder.localModifier().remove("B/b1");
+        fakeFolder.localModifier().remove("C/c1");
+
+        QVERIFY(!fakeFolder.syncOnce());
+        QCOMPARE(questions, 1);
+        QVERIFY(fakeFolder.syncOnce());
+        QCOMPARE(questions, 1);
+        QCOMPARE(*deletions, 0);
+        QCOMPARE(fakeFolder.currentRemoteState(), initialRemoteState);
+        QCOMPARE(fakeFolder.currentLocalState(), initialRemoteState);
+    }
+
+    void testManyServerDeletionsConfirmed()
+    {
+        FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+        limitServerDeletions(fakeFolder, 3);
+        connect(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles, this, [](SyncFileItem::Direction, const std::function<void(bool)> &callback) {
+            callback(false);
+        });
+
+        fakeFolder.localModifier().remove("A");
+        fakeFolder.localModifier().remove("B");
+
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.currentRemoteState().find("A"));
+        QVERIFY(!fakeFolder.currentRemoteState().find("B"));
+        QVERIFY(fakeFolder.currentRemoteState().find("C/c1"));
+    }
+
+    void testFewServerDeletionsDoNotAsk()
+    {
+        FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+        limitServerDeletions(fakeFolder, 3);
+        QSignalSpy question(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles);
+
+        fakeFolder.localModifier().remove("A");
+        fakeFolder.localModifier().remove("B/b1");
+
+        QVERIFY(fakeFolder.syncOnce());
+        QCOMPARE(question.count(), 0);
+        QVERIFY(!fakeFolder.currentRemoteState().find("A"));
+        QVERIFY(!fakeFolder.currentRemoteState().find("B/b1"));
+    }
+
+    void testServerDeletionsReceivedDoNotAsk()
+    {
+        FakeFolder fakeFolder{FileInfo::A12_B12_C12_S12()};
+        ConfigFile{}.setPromptDeleteFiles(false);
+        limitServerDeletions(fakeFolder, 3);
+        QSignalSpy question(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles);
+
+        fakeFolder.remoteModifier().remove("A");
+        fakeFolder.remoteModifier().remove("B");
+
+        QVERIFY(fakeFolder.syncOnce());
+        QCOMPARE(question.count(), 0);
+        QCOMPARE(fakeFolder.currentLocalState(), fakeFolder.currentRemoteState());
+    }
+
+private:
+    static void limitServerDeletions(FakeFolder &fakeFolder, const int maximum)
+    {
+        auto options = fakeFolder.syncEngine().syncOptions();
+        options._maximumUnconfirmedServerDeletions = maximum;
+        fakeFolder.syncEngine().setSyncOptions(options);
+    }
+
+    static QSharedPointer<int> countDeletions(FakeFolder &fakeFolder)
+    {
+        const auto deletions = QSharedPointer<int>::create(0);
+        fakeFolder.setServerOverride([deletions](QNetworkAccessManager::Operation operation, const QNetworkRequest &request, QIODevice *) -> QNetworkReply * {
+            if (operation == QNetworkAccessManager::DeleteOperation || request.attribute(QNetworkRequest::CustomVerbAttribute).toByteArray() == "DELETE") {
+                ++*deletions;
+            }
+            return nullptr;
+        });
+        return deletions;
+    }
 };
 
 QTEST_GUILESS_MAIN(TestAllFilesDeleted)

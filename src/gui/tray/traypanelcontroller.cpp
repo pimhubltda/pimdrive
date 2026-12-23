@@ -72,13 +72,19 @@ void TrayPanelController::startRecording()
     s_recentFiles = new RecentFiles(storagePath, QCoreApplication::instance());
     connect(ProgressDispatcher::instance(), &ProgressDispatcher::itemCompleted, s_recentFiles.data(), &TrayPanelController::recordItem);
     connect(AccountManager::instance(), &AccountManager::accountRemoved, s_recentFiles.data(), [] {
-        s_recentFiles->replaceAll({});
+        s_recentFiles->clear();
     });
 }
 
 std::optional<RecentFile::Kind> TrayPanelController::kindOf(const SyncFileItem &item)
 {
-    if (item.isDirectory() || (item._status != SyncFileItem::NoStatus && item._status != SyncFileItem::Success)) {
+    if (item._status != SyncFileItem::NoStatus && item._status != SyncFileItem::Success) {
+        return {};
+    }
+    if (item._instruction == CSYNC_INSTRUCTION_REMOVE) {
+        return RecentFile::Kind::Deleted;
+    }
+    if (item.isDirectory()) {
         return {};
     }
     // Only makes the content available on the computer, or frees its space.
@@ -137,16 +143,14 @@ void TrayPanelController::fillFromJournals()
         return left.when > right.when;
     });
     files.resize(kept);
-    if (!files.isEmpty()) {
-        s_recentFiles->replaceAll(files);
-    }
+    s_recentFiles->complete(files);
 }
 
 void TrayPanelController::open(Systray *systray, const QRect &iconRect, const Systray::WindowPosition position)
 {
     close();
     startRecording();
-    if (s_recentFiles->isEmpty()) {
+    if (s_recentFiles->latest(TrayPanel::maximumFiles).size() < TrayPanel::maximumFiles) {
         fillFromJournals();
     }
     s_controller = new TrayPanelController(systray, iconRect, position);
@@ -256,7 +260,12 @@ void TrayPanelController::connectPanel()
     });
     connect(_panel, &TrayPanel::openPlaceRequested, this, [this](const QString &path) {
         _panel->close();
-        showInFileManager(path);
+        // The folder can be gone too, together with the files that were deleted from it.
+        auto place = path;
+        while (!QFileInfo::exists(place) && QFileInfo(place).path() != place) {
+            place = QFileInfo(place).path();
+        }
+        showInFileManager(place);
     });
 }
 
@@ -274,7 +283,7 @@ void TrayPanelController::place()
 TrayPanelState TrayPanelController::state() const
 {
     auto state = TrayPanelState{};
-    state.files = s_recentFiles->existingFiles(TrayPanel::maximumFiles);
+    state.files = s_recentFiles->latest(TrayPanel::maximumFiles);
 
     if (_systray) {
         switch (_systray->syncControlState()) {

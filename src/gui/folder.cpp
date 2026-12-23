@@ -48,6 +48,10 @@ namespace {
 #ifndef VERSION_C
 #define VERSION_C
 constexpr auto versionC = "version";
+
+// How many files may disappear from the server without asking, once the client is running and when it has just started.
+constexpr auto maximumUnconfirmedServerDeletions = 20;
+constexpr auto maximumUnconfirmedServerDeletionsAtStart = 3;
 #endif
 }
 
@@ -1281,6 +1285,8 @@ SyncOptions Folder::initializeSyncOptions() const
     opt._newBigFolderSizeLimit = newFolderLimit.first ? newFolderLimit.second * 1000LL * 1000LL : -1; // convert from MB to B
     opt._confirmExternalStorage = cfgFile.confirmExternalStorage();
     opt._moveFilesToTrash = cfgFile.moveToTrash();
+    // Files that disappeared while the client was closed were probably not deleted by the user.
+    opt._maximumUnconfirmedServerDeletions = _timeSinceLastFullLocalDiscovery.isValid() ? maximumUnconfirmedServerDeletions : maximumUnconfirmedServerDeletionsAtStart;
     opt._vfs = _vfs;
 
     const auto capsMaxConcurrentChunkUploads = account->capabilities().maxConcurrentChunkUploads();
@@ -1815,23 +1821,29 @@ bool Folder::virtualFilesEnabled() const
 void Folder::slotAboutToRemoveAllFiles(SyncFileItem::Direction dir, std::function<void(bool)> callback)
 {
     const auto isDownDirection = (dir == SyncFileItem::Down);
+    // PIMHub LTDA: o que some da pasta do computador sai do Hub para todo o escritório; a pergunta diz isso
     const QString msg = isDownDirection ? tr("A large number of files in the server have been deleted.\nPlease confirm if you'd like to proceed with these deletions.\nAlternatively, you can restore all deleted files by uploading from '%1' folder to the server.")
-                                        : tr("A large number of files in your local '%1' folder have been deleted.\nPlease confirm if you'd like to proceed with these deletions.\nAlternatively, you can restore all deleted files by downloading them from the server.");
-    auto msgBox = new QMessageBox(QMessageBox::Warning, tr("Remove all files?"),
+                                        : QStringLiteral("Vários arquivos sumiram da pasta \"%1\" deste computador, mas continuam no Hub.\n\nSe você não os apagou, traga-os de volta. Se apagou, confirme para apagá-los também do Hub.");
+    auto msgBox = new QMessageBox(QMessageBox::Warning, isDownDirection ? tr("Remove all files?") : QStringLiteral("Apagar também do Hub?"),
                                   msg.arg(shortGuiLocalPath()), QMessageBox::NoButton);
     msgBox->setAttribute(Qt::WA_DeleteOnClose);
     msgBox->setWindowFlags(msgBox->windowFlags() | Qt::WindowStaysOnTopHint);
-    msgBox->addButton(tr("Proceed with Deletion"), QMessageBox::DestructiveRole);
-    QPushButton *keepBtn = msgBox->addButton(isDownDirection ? tr("Restore Files to Server") : tr("Restore Files from Server"),
+    msgBox->addButton(isDownDirection ? tr("Proceed with Deletion") : QStringLiteral("Apagar do Hub"), QMessageBox::DestructiveRole);
+    QPushButton *keepBtn = msgBox->addButton(isDownDirection ? tr("Restore Files to Server") : QStringLiteral("Trazer de volta"),
                                              QMessageBox::AcceptRole);
+    msgBox->setDefaultButton(keepBtn);
+    msgBox->setEscapeButton(keepBtn);
     bool oldPaused = syncPaused();
     setSyncPaused(true);
-    connect(msgBox, &QMessageBox::finished, this, [msgBox, keepBtn, callback, oldPaused, this] {
+    connect(msgBox, &QMessageBox::finished, this, [msgBox, keepBtn, callback, oldPaused, isDownDirection, this] {
         const bool cancel = msgBox->clickedButton() == keepBtn;
         callback(cancel);
         if (cancel) {
             FileSystem::setFolderMinimumPermissions(path());
-            journalDb()->clearFileTable();
+            if (isDownDirection) {
+                // In the other direction the engine has already forgotten exactly the missing files.
+                journalDb()->clearFileTable();
+            }
             _lastEtag.clear();
             slotScheduleThisFolder();
         }

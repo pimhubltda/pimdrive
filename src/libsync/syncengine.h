@@ -366,6 +366,15 @@ private:
 
     bool handleMassDeletion();
 
+    /** @brief Whether nothing that the journal knows at the top of the synchronization folder exists any more. */
+    [[nodiscard]] bool localFolderWasEmptied() const;
+
+    /** @brief The files that this synchronization deletes on the server, also those inside deleted folders. */
+    [[nodiscard]] QSet<QString> serverDeletions() const;
+
+    /** @brief Forgets what is gone from this computer, so that the next synchronization brings it back. */
+    void restoreServerDeletionsOnNextSync();
+
     void handleRemnantReadOnlyFolders();
 
     template <typename T>

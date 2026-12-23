@@ -28,6 +28,7 @@ namespace
 constexpr auto saveDelay = 3s;
 constexpr auto secondsPerMinute = 60;
 constexpr auto secondsPerHour = 60 * secondsPerMinute;
+constexpr auto secondsDeletedTogether = 60;
 const auto processesFolder = QStringLiteral("Processos");
 
 QString kindKey(const RecentFile::Kind kind)
@@ -41,13 +42,15 @@ QString kindKey(const RecentFile::Kind kind)
         return QStringLiteral("updated");
     case RecentFile::Kind::Renamed:
         return QStringLiteral("renamed");
+    case RecentFile::Kind::Deleted:
+        return QStringLiteral("deleted");
     }
     return {};
 }
 
 RecentFile::Kind kindFromKey(const QString &key)
 {
-    for (const auto kind : {RecentFile::Kind::Sent, RecentFile::Kind::Updated, RecentFile::Kind::Renamed}) {
+    for (const auto kind : {RecentFile::Kind::Sent, RecentFile::Kind::Updated, RecentFile::Kind::Renamed, RecentFile::Kind::Deleted}) {
         if (kindKey(kind) == key) {
             return kind;
         }
@@ -64,7 +67,7 @@ QString RecentFile::path() const
 
 QString RecentFile::fileName() const
 {
-    return relativePath.section(QLatin1Char('/'), -1);
+    return count > 1 ? QStringLiteral("%1 arquivos").arg(count) : relativePath.section(QLatin1Char('/'), -1);
 }
 
 QString RecentFile::verb() const
@@ -78,6 +81,8 @@ QString RecentFile::verb() const
         return QStringLiteral("Atualizado em");
     case Kind::Renamed:
         return QStringLiteral("Renomeado em");
+    case Kind::Deleted:
+        return count > 1 ? QStringLiteral("Excluídos de") : QStringLiteral("Excluído de");
     }
     return {};
 }
@@ -142,7 +147,19 @@ void RecentFiles::add(const RecentFile &file)
         return;
     }
     forget(file.root, file.relativePath);
-    _files.prepend(file);
+
+    auto entry = file;
+    if (file.kind == RecentFile::Kind::Deleted) {
+        const auto place = file.place().path;
+        const auto together = std::find_if(_files.cbegin(), _files.cend(), [&file, &place](const RecentFile &other) {
+            return other.kind == RecentFile::Kind::Deleted && other.place().path == place && other.when.secsTo(file.when) <= secondsDeletedTogether;
+        });
+        if (together != _files.cend()) {
+            entry.count += together->count;
+            _files.erase(together);
+        }
+    }
+    _files.prepend(entry);
     if (_files.size() > maximumStoredFiles) {
         _files.resize(maximumStoredFiles);
     }
@@ -158,26 +175,46 @@ void RecentFiles::remove(const QString &root, const QString &relativePath)
     }
 }
 
-void RecentFiles::replaceAll(const QList<RecentFile> &files)
+void RecentFiles::complete(const QList<RecentFile> &files)
 {
-    _files = files.first(qMin(files.size(), qsizetype{maximumStoredFiles}));
+    const auto known = _files;
+    for (const auto &file : files) {
+        const auto isSameFile = [&file](const RecentFile &other) {
+            return other.count == 1 && other.root == file.root && other.relativePath == file.relativePath;
+        };
+        if (std::none_of(known.cbegin(), known.cend(), isSameFile)) {
+            _files.append(file);
+        }
+    }
+    if (_files.size() == known.size()) {
+        return;
+    }
+
+    std::stable_sort(_files.begin(), _files.end(), [](const RecentFile &left, const RecentFile &right) {
+        return left.when > right.when;
+    });
+    if (_files.size() > maximumStoredFiles) {
+        _files.resize(maximumStoredFiles);
+    }
     scheduleSave();
     Q_EMIT changed();
 }
 
-bool RecentFiles::isEmpty() const
+void RecentFiles::clear()
 {
-    return _files.isEmpty();
+    _files.clear();
+    scheduleSave();
+    Q_EMIT changed();
 }
 
-QList<RecentFile> RecentFiles::existingFiles(const int limit) const
+QList<RecentFile> RecentFiles::latest(const int limit) const
 {
     auto files = QList<RecentFile>{};
     for (const auto &file : _files) {
         if (files.size() >= limit) {
             break;
         }
-        if (QFileInfo::exists(file.path())) {
+        if (file.kind == RecentFile::Kind::Deleted || QFileInfo::exists(file.path())) {
             files.append(file);
         }
     }
@@ -188,7 +225,11 @@ bool RecentFiles::forget(const QString &root, const QString &relativePath)
 {
     const auto folderPrefix = QString{relativePath + QLatin1Char('/')};
     return _files.removeIf([&](const RecentFile &file) {
-        return file.root == root && (file.relativePath == relativePath || file.relativePath.startsWith(folderPrefix));
+        if (file.root != root || file.count > 1) {
+            return false;
+        }
+        const auto isInside = file.kind != RecentFile::Kind::Deleted && file.relativePath.startsWith(folderPrefix);
+        return isInside || file.relativePath == relativePath;
     }) > 0;
 }
 
@@ -214,6 +255,7 @@ void RecentFiles::save()
             {QStringLiteral("path"), file.relativePath},
             {QStringLiteral("kind"), kindKey(file.kind)},
             {QStringLiteral("when"), file.when.toUTC().toString(Qt::ISODate)},
+            {QStringLiteral("count"), file.count},
         });
     }
 
@@ -239,6 +281,7 @@ void RecentFiles::load()
             entry.value(QStringLiteral("path")).toString(),
             kindFromKey(entry.value(QStringLiteral("kind")).toString()),
             QDateTime::fromString(entry.value(QStringLiteral("when")).toString(), Qt::ISODate).toLocalTime(),
+            std::max(1, entry.value(QStringLiteral("count")).toInt(1)),
         };
         if (!file.root.isEmpty() && !file.relativePath.isEmpty() && file.when.isValid() && _files.size() < maximumStoredFiles) {
             _files.append(file);

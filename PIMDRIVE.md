@@ -17,7 +17,16 @@ produto da Nextcloud GmbH.
   arquivos e os botões Abrir pasta, Abrir o Hub, Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
   sempre. O nome do arquivo abre o arquivo, e o nome do cliente, a pasta dele. No Windows, entra no lugar do menu do
   Nextcloud. `src/gui/tray/traypanel.*` só desenha, `traypanelcontroller.*` liga ao programa e `recentfiles.*` guarda a
-  lista em `arquivos-recentes.json`, na pasta dos dados (na primeira vez, ela vem do registro da sincronização).
+  lista em `arquivos-recentes.json`, na pasta dos dados (o que falta para os cinco vem do registro da sincronização). As
+  exclusões aparecem também; as feitas juntas no mesmo cliente ficam numa linha só ("69 arquivos").
+- **O que some da pasta não some do Hub sem perguntar** (23/12/2026: a versão nova abriu com a pasta vazia e o registro
+  da sincronização cheio, e o sincronizador apagou do Hub 99 arquivos). Se nada do que o registro conhece existe no
+  computador, a pasta é preenchida de novo a partir do Hub (`SyncEngine::localFolderWasEmptied`). Se somem mais de 20
+  arquivos (mais de 3 na primeira sincronização depois de abrir), o PIMDrive pergunta antes de apagar do Hub, qualquer
+  que seja a opção `promptDeleteAllFiles`; "Trazer de volta" devolve só os que sumiram. Os limites ficam em
+  `src/gui/folder.cpp`.
+- **Os testes:** `.github/workflows/pimdrive-testes.yml` compila no Linux e roda os testes do motor da sincronização e do
+  painel a cada envio ao ramo `pimdrive`.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.

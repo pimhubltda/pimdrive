@@ -37,6 +37,14 @@ public:
     /** If remotely deleted files are needed to move to trash */
     bool _moveFilesToTrash = false;
 
+    /**
+     * How many files a synchronization may delete on the server, because they are gone from this computer, without
+     * asking for confirmation. -1 means any number.
+     *
+     * With a limit, a synchronization folder that lost everything is filled again instead of emptying the server.
+     */
+    int _maximumUnconfirmedServerDeletions = -1;
+
     /** Create a virtual file for new files instead of downloading. May not be null */
     QSharedPointer<Vfs> _vfs;
 

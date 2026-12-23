@@ -38,12 +38,11 @@ private Q_SLOTS:
         QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down)), Kind::Received);
         QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_SYNC, SyncFileItem::Down)), Kind::Updated);
         QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_RENAME, SyncFileItem::Up)), Kind::Renamed);
+        QCOMPARE(TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_REMOVE, SyncFileItem::Down)), Kind::Deleted);
     }
 
     void whatIsNotASynchronizedFileStaysOut()
     {
-        QVERIFY(!TrayPanelController::kindOf(item(CSYNC_INSTRUCTION_REMOVE, SyncFileItem::Down)));
-
         auto folder = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down);
         folder._type = ItemTypeDirectory;
         QVERIFY(!TrayPanelController::kindOf(folder));
