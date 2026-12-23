@@ -43,72 +43,37 @@ with sync_playwright() as pw:
             time.sleep(.5)
             if grav(k) > n: return 'gravou'
         return 'NAO gravou'
-    # ---------------- Word
+    # ---------------- Word em portugues
     try:
-        print('===== WORD'); pg, f = abre('1'); pg.screenshot(path='fotos/word_0.png'); abas(pg, f, 'word')
-        tente('idioma do texto', lambda: f.evaluate("(()=>{const l=window.__api.asc_getAvailableLanguages&&window.__api.asc_getAvailableLanguages; const c=[...document.querySelectorAll('#btn-doc-lang, #status-label-lang, #label-lang')].map(e=>e.innerText).join('|'); return c+' '+(document.querySelector('#statusbar')||{}).innerText})()").replace('\n', ' '))
-        tente('fontes', lambda: f.evaluate("(()=>{const s=DE.getCollection('Common.Collections.Fonts'); return s? s.length+' '+s.pluck('name').slice(0,200).join(', '):'?'})()")[:2500])
-        pg.mouse.click(600, 330); pg.keyboard.press('Control+End'); time.sleep(.5)
-        tente('digitar com erro de portugues', lambda: (pg.keyboard.type(' O reu nao aprezentou contestasao no praso legal.', delay=25), time.sleep(3), pg.screenshot(path='fotos/word_ortografia.png'), 'veja a foto')[-1])
-        tente('negrito', lambda: (pg.keyboard.press('Shift+Home'), pg.keyboard.press('Control+B'), time.sleep(.4), 'ok')[-1])
-        tente('procurar e trocar', lambda: (pg.keyboard.press('Control+H'), time.sleep(1.5), pg.screenshot(path='fotos/word_trocar.png'), 'veja a foto')[-1])
-        pg.keyboard.press('Escape')
-        tente('trocar tudo pela api', lambda: (f.evaluate("(()=>{const p=new AscCommon.CSearchSettings(); p.SetText('autor'); p.SetMatchCase(false); p.SetWholeWords(false); window.__api.asc_replaceText(p,'requerente',true); return 1})()"), time.sleep(1), 'ok')[-1])
-        tente('comentario', lambda: f.evaluate("(()=>{const c=new Asc.asc_CCommentDataWord(null); c.asc_putText('Conferir'); c.asc_putUserName('Lab'); c.asc_putTime('1798058000000'); c.asc_putOnlyOfficeTime('1798058000000'); c.asc_putSolved(false); window.__api.asc_addComment(c); return 'ok'})()"))
-        tente('tabela', lambda: (pg.keyboard.press('Control+End'), pg.keyboard.press('Enter'), f.evaluate('window.__api.put_Table(3,2)'), time.sleep(.6), 'ok')[-1])
-        tente('quebra de pagina', lambda: (pg.keyboard.press('Control+End'), pg.keyboard.press('Control+Enter'), 'ok')[-1])
-        tente('alteracoes controladas', lambda: (f.evaluate('window.__api.asc_SetLocalTrackRevisions ? window.__api.asc_SetLocalTrackRevisions(true) : window.__api.asc_SetTrackRevisions(true)'), pg.keyboard.type('Trecho revisado.', delay=15), time.sleep(.8), 'ok')[-1])
-        pg.screenshot(path='fotos/word_fim.png'); tente('salvar', lambda: salvar(pg, f, '1'))
+        print('===== WORD'); pg, f = abre('1')
+        pg.mouse.click(600, 330); pg.keyboard.press('Control+End'); pg.keyboard.press('Control+Home'); time.sleep(.5); pg.keyboard.press('End')
+        tente('ortografia', lambda: (pg.keyboard.type(' O reu nao aprezentou contestasao no praso legal.', delay=25), time.sleep(4), pg.screenshot(path='fotos/word_ortografia.png'), f.evaluate("(document.querySelector('#statusbar')||{}).innerText").replace(chr(10), ' '))[-1])
+        tente('salvar', lambda: salvar(pg, f, '1')); pg.close()
+    except Exception: traceback.print_exc()
+    # ---------------- PDF no modo de edicao
+    try:
+        print('===== PDF'); pg, f = abre('3')
+        MODO = "(()=>{const o=PDFE.getController('Main').appOptions; return JSON.stringify({isPDFEdit:o.isPDFEdit,isAnnot:o.isPDFAnnotate})})()"
+        MUDOU = "window.__api.isDocumentModified ? window.__api.isDocumentModified() : '-'"
+        t = time.time()
+        tente('modo de edicao pelo aviso', lambda: (f.evaluate("window.Common.NotificationCenter.trigger('pdf:mode-apply','edit')"), time.sleep(4), f.evaluate(MODO))[-1])
+        print('   mudou so de entrar no modo?', f.evaluate(MUDOU)); pg.screenshot(path='fotos/pdf_editar.png'); abas(pg, f, 'pdfed')
+        f.locator('.tabs .ribtab').nth(1).click(); time.sleep(1)
+        def texto():
+            x = f.locator("button:has-text('Editar texto')").first
+            if x.count(): x.click(); time.sleep(2)
+            pg.mouse.click(560, 330); time.sleep(1); pg.mouse.click(560, 330); time.sleep(1); pg.keyboard.press('Home'); pg.keyboard.type('EDITADO ', delay=40); time.sleep(1.5); pg.screenshot(path='fotos/pdf_texto.png'); return f.evaluate(MUDOU)
+        tente('editar o texto', texto)
         def ver():
-            x = zipfile.ZipFile(io.BytesIO(baixar('1'))); t = x.read('word/document.xml').decode()
-            return {'negrito': '<w:b/>' in t or '<w:b w:val' in t, 'trocou': 'requerente' in t and 'O autor' not in t, 'comentario': 'word/comments.xml' in x.namelist() and 'Conferir' in x.read('word/comments.xml').decode(), 'tabelas': t.count('<w:tbl>'), 'quebra': 'w:type="page"' in t, 'revisao': '<w:ins ' in t, 'cabecalho': any('Exemplo' in x.read(n).decode() for n in x.namelist() if 'header' in n), 'paragrafos': t.count('<w:p ')+t.count('<w:p>'), 'lang': sorted(set(re.findall(r'w:lang w:val="([^"]+)', t + x.read('word/styles.xml').decode())))}
-        tente('conferir o docx', ver); print('FORA', sorted(pg.fora)); pg.close()
-    except Exception: traceback.print_exc()
-    # ---------------- Excel
-    try:
-        print('===== EXCEL'); pg, f = abre('2'); pg.screenshot(path='fotos/excel_0.png'); abas(pg, f, 'excel')
-        def cel(ref, txt):
-            f.evaluate(f"window.__api.asc_findCell('{ref}')"); time.sleep(.3); pg.keyboard.type(txt, delay=25); pg.keyboard.press('Enter'); time.sleep(.5)
-        def valor(ref): return f.evaluate(f"(()=>{{window.__api.asc_findCell('{ref}'); const i=window.__api.asc_getCellInfo(); return i.asc_getText()+' | '+(i.asc_getFormula?i.asc_getFormula():'')}})()")
-        tente('idioma das formulas', lambda: f.evaluate("(()=>{const c=SSE.getController('Main'); return 'loc '+window.__api.asc_getLocale()+' '+(window.Common.localStorage.getItem('sse-settings-func-locale')||'-')+' '+(c.appOptions.lang)+' dec '+window.__api.asc_getDecimalSeparator()})()"))
-        tente('=SOMA', lambda: (cel('F2', '=SOMA(B2:B13)'), valor('F2'))[-1])
-        tente('=SUM', lambda: (cel('F3', '=SUM(B2:B13)'), valor('F3'))[-1])
-        tente('=SE com ponto e virgula', lambda: (cel('F4', '=SE(B2>1000;"sim";"nao")'), valor('F4'))[-1])
-        tente('=PROCV', lambda: (cel('F5', '=PROCV("03/2026";A2:D13;2;FALSO)'), valor('F5'))[-1])
-        tente('numero com virgula', lambda: (cel('F6', '1234,56'), valor('F6'))[-1])
-        tente('data', lambda: (cel('F7', '23/12/2026'), valor('F7'))[-1])
-        tente('moeda', lambda: (cel('F8', 'R$ 1.500,75'), valor('F8'))[-1])
-        tente('porcentagem', lambda: (cel('F9', '11%'), valor('F9'))[-1])
-        pg.screenshot(path='fotos/excel_formulas.png')
-        tente('filtro', lambda: (f.evaluate("(()=>{window.__api.asc_findCell('A1:D13'); window.__api.asc_addAutoFilter(null); return 1})()"), time.sleep(.8), 'ok')[-1])
-        tente('ordenar', lambda: (f.evaluate("(()=>{window.__api.asc_findCell('B2'); window.__api.asc_sortColFilter(Asc.c_oAscSortOptions.Descending,'',undefined,undefined,true); return 1})()"), time.sleep(.8), valor('B2'))[-1])
-        tente('congelar', lambda: (f.evaluate("(()=>{window.__api.asc_findCell('B2'); window.__api.asc_freezePane(); return 1})()"), time.sleep(.5), 'ok')[-1])
-        tente('nova aba', lambda: (f.evaluate("window.__api.asc_addWorksheet('Resumo')"), time.sleep(.8), f.evaluate('window.__api.asc_getWorksheetsCount()'))[-1])
-        pg.screenshot(path='fotos/excel_fim.png'); tente('salvar', lambda: salvar(pg, f, '2'))
-        def verx():
-            import openpyxl
-            w = openpyxl.load_workbook(io.BytesIO(baixar('2'))); a = w.worksheets[0]
-            return {'abas': w.sheetnames, **{c: (a[c].value, a[c].number_format) for c in ('F2', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9')}, 'filtro': a.auto_filter.ref, 'congelado': a.freeze_panes}
-        tente('conferir o xlsx', verx); print('FORA', sorted(pg.fora)); pg.close()
-    except Exception: traceback.print_exc()
-    # ---------------- PDF
-    try:
-        print('===== PDF'); pg, f = abre('3'); pg.screenshot(path='fotos/pdf_0.png'); abas(pg, f, 'pdf')
-        tente('modo de edicao', lambda: f.evaluate("(()=>{const m=PDFE.getController('Main'); const o=m.appOptions||{}; return JSON.stringify({isEdit:o.isEdit,isPDFEdit:o.isPDFEdit,canPDFEdit:o.canPDFEdit,canEdit:o.canEdit,isAnnot:o.isPDFAnnotate,isFill:o.isPDFFill})})()"))
-        def editar():
-            for s in ("#id-toolbar-btn-edit-mode button", "[id*=edit-mode] button", "[id*=editmode] button", "button:has-text('Editar PDF')", "button:has-text('Edit PDF')", "button:has-text('Editar texto')"):
-                x = f.locator(s).first
-                if x.count() and x.is_visible(): x.click(); time.sleep(4); pg.screenshot(path='fotos/pdf_editar.png'); return s
-            return 'sem o botao'
-        tente('botao Editar PDF', editar)
-        tente('clicar no texto', lambda: (pg.mouse.click(520, 260), time.sleep(1.2), pg.mouse.dblclick(520, 260), time.sleep(1), pg.keyboard.type('EDITADO ', delay=30), time.sleep(1), pg.screenshot(path='fotos/pdf_texto.png'), 'veja a foto')[-1])
-        tente('abas no modo de edicao', lambda: f.evaluate(ABAS))
-        abas(pg, f, 'pdfed')
-        tente('salvar', lambda: salvar(pg, f, '3'))
-        def verp():
             from pypdf import PdfReader
-            r = PdfReader(io.BytesIO(baixar('3'))); return len(r.pages), 'EDITADO' in (r.pages[0].extract_text() or ''), (r.pages[0].extract_text() or '')[:160]
-        tente('conferir o pdf', verp); print('FORA', sorted(pg.fora)); pg.close()
+            r = PdfReader(io.BytesIO(baixar('3'))); return len(r.pages), [('EDITADO' in (p.extract_text() or '')) for p in r.pages], [p.get('/Rotate') for p in r.pages], (r.pages[0].extract_text() or '')[:130]
+        tente('salvar', lambda: salvar(pg, f, '3')); tente('conferir', ver)
+        tente('caixa de texto', lambda: (f.evaluate("window.__api.asc_AddFreeTextAnnot ? 1 : 0"), 'veja')[-1])
+        def clique(aba, rotulo, foto):
+            f.locator('.tabs .ribtab', has_text=aba).first.click(); time.sleep(1); f.locator(f"button:has-text('{rotulo}')").first.click(); time.sleep(2.5); pg.screenshot(path=f'fotos/{foto}.png'); return f.evaluate(MUDOU)
+        tente('girar pagina', lambda: clique('Editar', 'Girar', 'pdf_girar'))
+        tente('tarja', lambda: clique('Redigir', 'Marcar', 'pdf_tarja'))
+        tente('salvar 2', lambda: salvar(pg, f, '3')); tente('conferir 2', ver); pg.close()
     except Exception: traceback.print_exc()
 
 import base64, glob

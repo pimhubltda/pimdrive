@@ -13,6 +13,8 @@ for n in range(14): d.add_paragraph(FRASE * 3)
 t = d.add_table(rows=3, cols=3); t.style = 'Table Grid'
 for r in t.rows:
     for n, c in enumerate(r.cells): c.text = f'Célula {n}'
+from docx.oxml.ns import qn
+d.styles.element.find(qn('w:docDefaults')).find('.//' + qn('w:lang')).set(qn('w:val'), 'pt-BR')
 d.save(b); docs['1'] = ['Petição.docx', b.getvalue()]
 b = io.BytesIO(); w = Workbook(); a = w.active; a.title = 'Cálculo'; a.append(['Mês', 'Salário', 'FGTS', 'Total'])
 for n in range(2, 14): a.append([f'{n - 1:02d}/2026', 3000.5 + n, 240.04, f'=B{n}+C{n}'])
