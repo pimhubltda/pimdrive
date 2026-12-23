@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QRect>
 #include <QTimer>
+#include <QUrl>
 
 #include <optional>
 
@@ -53,6 +54,9 @@ public:
 
     /** @brief What to remember about a completed item, or nothing when it does not belong in the panel. */
     [[nodiscard]] static std::optional<RecentFile::Kind> kindOf(const SyncFileItem &item);
+
+    /** @brief The page of the site with the files deleted in the last days. */
+    [[nodiscard]] static QUrl trashUrl(const QUrl &server);
 
 private:
     TrayPanelController(Systray *systray, const QRect &iconRect, Systray::WindowPosition position);

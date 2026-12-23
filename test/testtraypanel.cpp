@@ -110,6 +110,14 @@ private Q_SLOTS:
         QVERIFY(row->text().startsWith(QStringLiteral("1.pdf")));
     }
 
+    void theTrashButtonAsksForTheTrash()
+    {
+        show(stateWithFiles(0));
+        auto requested = QSignalSpy{_panel.get(), &TrayPanel::openTrashRequested};
+        QTest::mouseClick(button(QStringLiteral("Lixeira")), Qt::LeftButton);
+        QCOMPARE(requested.count(), 1);
+    }
+
     void pausesAndResumes()
     {
         auto state = stateWithFiles(0);

@@ -460,6 +460,9 @@ public:
 
     void addBulkPropagateDownloadItem(const SyncFileItemPtr &item, QStack<QPair<QString, PropagateDirectory *>> &directories);
 
+    /** @brief The folder of a path of the synchronization folder, empty for the first level. */
+    [[nodiscard]] static QString parentFolder(const QString &path);
+
     void processE2eeMetadataMigration(const SyncFileItemPtr &item, QStack<QPair<QString, PropagateDirectory *>> &directories);
 
     [[nodiscard]] const SyncOptions &syncOptions() const;
@@ -660,6 +663,7 @@ private Q_SLOTS:
     void emitFinished(OCC::SyncFileItem::Status status)
     {
         if (!_finishedEmited) {
+            markChangedFoldersInSync();
             Q_EMIT finished(status);
         }
         _abortRequested = false;
@@ -697,6 +701,17 @@ private:
 
     static void adjustDeletedFoldersWithNewChildren(SyncFileItemVector &items);
 
+    /** @brief Collects the folders in which this synchronization creates, moves or removes something. */
+    void collectChangedFolders(const SyncFileItemVector &items);
+
+    /**
+     * @brief Tells Windows that the collected folders are synchronized.
+     *
+     * Windows marks a folder as pending when something changes inside it. A folder that did not change on the server has
+     * no job, and Explorer would show it as pending until the next complete local discovery.
+     */
+    void markChangedFoldersInSync();
+
     AccountPtr _account;
     QScopedPointer<PropagateRootDirectory> _rootJob;
     SyncOptions _syncOptions;
@@ -707,6 +722,8 @@ private:
 
     std::deque<SyncFileItemPtr> _delayedTasks;
     bool _scheduleDelayedTasks = false;
+
+    QSet<QString> _changedFolders;
 
     QSet<QString> &_bulkUploadBlackList;
 

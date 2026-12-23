@@ -64,6 +64,7 @@ public:
 Q_SIGNALS:
     void openFolderRequested();
     void openServerRequested();
+    void openTrashRequested();
     void pauseRequested(bool pause);
     void openSettingsRequested();
     void reconnectRequested();

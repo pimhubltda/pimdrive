@@ -130,6 +130,7 @@ enum class Glyph {
     None,
     Folder,
     External,
+    Trash,
     Pause,
     Play,
     Settings,
@@ -149,6 +150,16 @@ QPainterPath glyphPath(const Glyph glyph)
         path.moveTo(20, 4);
         path.lineTo(11, 13);
         path.addPolygon(QPolygonF{{18, 14}, {18, 20}, {4, 20}, {4, 6}, {10, 6}});
+        break;
+    case Glyph::Trash:
+        path.moveTo(4, 6.5);
+        path.lineTo(20, 6.5);
+        path.addPolygon(QPolygonF{{9, 6.5}, {9, 4}, {15, 4}, {15, 6.5}});
+        path.addPolygon(QPolygonF{{6, 6.5}, {7, 20}, {17, 20}, {18, 6.5}});
+        path.moveTo(10.2, 10);
+        path.lineTo(10.5, 16.5);
+        path.moveTo(13.8, 10);
+        path.lineTo(13.5, 16.5);
         break;
     case Glyph::Pause:
         path.moveTo(8, 5);
@@ -591,15 +602,17 @@ TrayPanel::TrayPanel(const QString &title, const QIcon &logo, QWidget *parent)
     actions->setSpacing(0);
     _openFolder = new ActionButton(ActionButton::Look::Action, QStringLiteral("Abrir pasta"), Glyph::Folder, this);
     const auto openServer = new ActionButton(ActionButton::Look::Action, QStringLiteral("Abrir o Hub"), Glyph::External, this);
+    const auto openTrash = new ActionButton(ActionButton::Look::Action, QStringLiteral("Lixeira"), Glyph::Trash, this);
     _syncControl = new ActionButton(ActionButton::Look::Action, QStringLiteral("Pausar"), Glyph::Pause, this);
     const auto settings = new ActionButton(ActionButton::Look::Action, QStringLiteral("Ajustes"), Glyph::Settings, this);
-    for (const auto button : {_openFolder, openServer, _syncControl, settings}) {
+    for (const auto button : {_openFolder, openServer, openTrash, _syncControl, settings}) {
         actions->addWidget(button, 1);
     }
     card->addLayout(actions);
 
     connect(_openFolder, &QAbstractButton::clicked, this, &TrayPanel::openFolderRequested);
     connect(openServer, &QAbstractButton::clicked, this, &TrayPanel::openServerRequested);
+    connect(openTrash, &QAbstractButton::clicked, this, &TrayPanel::openTrashRequested);
     connect(_syncControl, &QAbstractButton::clicked, this, [this] {
         Q_EMIT pauseRequested(_syncControlAction == TrayPanelState::SyncControl::Pause);
     });

@@ -27,8 +27,14 @@ BulkPropagatorDownloadJob::BulkPropagatorDownloadJob(OwncloudPropagator *propaga
 {
 }
 
+bool BulkPropagatorDownloadJob::accepts(const SyncFileItem &item) const
+{
+    return _filesToDownload.isEmpty() || OwncloudPropagator::parentFolder(_filesToDownload.constFirst()->_file) == OwncloudPropagator::parentFolder(item._file);
+}
+
 void BulkPropagatorDownloadJob::addDownloadItem(const SyncFileItemPtr &item)
 {
+    Q_ASSERT(accepts(*item));
     Q_ASSERT(item->isDirectory() || item->_type == ItemTypeVirtualFileDehydration || item->_type == ItemTypeVirtualFile);
     if (item->isDirectory() || (item->_type != ItemTypeVirtualFileDehydration && item->_type != ItemTypeVirtualFile)) {
         qCWarning(lcBulkPropagatorDownloadJob) << "Failed to process bulk download for a non-virtual file" << item->_originalFile;

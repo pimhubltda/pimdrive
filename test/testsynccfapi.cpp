@@ -129,6 +129,30 @@ class TestSyncCfApi : public QObject
 {
     Q_OBJECT
 
+private:
+    // The files disappear from the computer, and the answer to the question is to bring them back.
+    static void restoreRemovedFiles(FakeFolder &fakeFolder, const QStringList &paths)
+    {
+        auto options = fakeFolder.syncEngine().syncOptions();
+        options._maximumUnconfirmedServerDeletions = 3;
+        fakeFolder.syncEngine().setSyncOptions(options);
+        auto questions = 0;
+        const auto connection = connect(&fakeFolder.syncEngine(), &SyncEngine::aboutToRemoveAllFiles, &fakeFolder.syncEngine(),
+                                        [&questions](SyncFileItem::Direction, const std::function<void(bool)> &callback) {
+                                            ++questions;
+                                            callback(true);
+                                        });
+
+        for (const auto &path : paths) {
+            fakeFolder.localModifier().remove(path);
+        }
+        QVERIFY(!fakeFolder.syncOnce());
+        QCOMPARE(questions, 1);
+        QVERIFY(fakeFolder.syncOnce());
+        QCOMPARE(questions, 1);
+        disconnect(connection);
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -1492,6 +1516,72 @@ private Q_SLOTS:
         CFVERIFY_GONE(fakeFolder, onlineOnlyFile);
         CFVERIFY_GONE(fakeFolder, downloadedFile);
         CFVERIFY_NONVIRTUAL(fakeFolder, unrelatedFile);
+    }
+
+    /*
+     * Windows takes the files on demand away when the package is uninstalled, and the folders stay. The files come back
+     * in one synchronization, each one in its own folder, also when two folders have files with the same name.
+     */
+    void testFilesRestoredInSeveralFolders()
+    {
+        // The folders exist before the files on demand, so that their files are created without a visit.
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}, FileInfo{u"Bia"_s}}}, FileInfo{u"Modelos"_s}}}};
+        setupVfs(fakeFolder);
+        const auto files = QStringList{
+            u"Modelos/Contrato.docx"_s,
+            u"Processos/Ana/Autos.pdf"_s,
+            u"Processos/Ana/Historico.pdf"_s,
+            u"Processos/Bia/Autos.pdf"_s,
+            u"Processos/Bia/Contrato.pdf"_s,
+            u"Processos/Bia/Historico.pdf"_s,
+        };
+        for (const auto &file : files) {
+            fakeFolder.remoteModifier().insert(file);
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &file : files) {
+            CFVERIFY_VIRTUAL(fakeFolder, file);
+        }
+        const auto remoteState = fakeFolder.currentRemoteState();
+
+        restoreRemovedFiles(fakeFolder, files);
+
+        for (const auto &file : files) {
+            CFVERIFY_VIRTUAL(fakeFolder, file);
+        }
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Modelos"_s).entryList(QDir::Files), QStringList{u"Contrato.docx"_s});
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Processos/Ana"_s).entryList(QDir::Files), (QStringList{u"Autos.pdf"_s, u"Historico.pdf"_s}));
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Processos/Bia"_s).entryList(QDir::Files),
+                 (QStringList{u"Autos.pdf"_s, u"Contrato.pdf"_s, u"Historico.pdf"_s}));
+        QCOMPARE(fakeFolder.currentRemoteState(), remoteState);
+    }
+
+    // Explorer shows a folder as pending while it is not marked as synchronized.
+    void testFoldersAreInSyncAfterTheirFilesAreRestored()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s, {FileInfo{u"Audios"_s}}}}}}}};
+        setupVfs(fakeFolder);
+        const auto files = QStringList{
+            u"Processos/Ana/Autos.pdf"_s,
+            u"Processos/Ana/Contrato.pdf"_s,
+            u"Processos/Ana/Historico.pdf"_s,
+            u"Processos/Ana/Procuracao.pdf"_s,
+        };
+        for (const auto &file : files) {
+            fakeFolder.remoteModifier().insert(file);
+        }
+        QVERIFY(fakeFolder.syncOnce());
+
+        const auto folders = QStringList{u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Audios"_s};
+        for (const auto &folder : folders) {
+            QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
+        }
+
+        restoreRemovedFiles(fakeFolder, files + QStringList{u"Processos/Ana/Audios"_s});
+
+        for (const auto &folder : folders) {
+            QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
+        }
     }
 
     void testFolderReplacedByJunctionBeforePropagation()

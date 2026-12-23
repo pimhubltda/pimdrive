@@ -41,6 +41,7 @@
 #include <QTimerEvent>
 #include <qmath.h>
 #include <ranges>
+#include <utility>
 
 namespace OCC {
 
@@ -493,6 +494,60 @@ void OwncloudPropagator::adjustDeletedFoldersWithNewChildren(SyncFileItemVector 
     }
 }
 
+QString OwncloudPropagator::parentFolder(const QString &path)
+{
+    return path.left(qMax(qsizetype{0}, path.lastIndexOf(QLatin1Char('/'))));
+}
+
+void OwncloudPropagator::collectChangedFolders(const SyncFileItemVector &items)
+{
+    _changedFolders.clear();
+    if (!syncOptions()._vfs || syncOptions()._vfs->mode() != Vfs::WindowsCfApi) {
+        return;
+    }
+
+    for (const auto &item : items) {
+        if (item->_direction != SyncFileItem::Down) {
+            continue;
+        }
+        switch (item->_instruction) {
+        case CSYNC_INSTRUCTION_NEW:
+        case CSYNC_INSTRUCTION_REMOVE:
+        case CSYNC_INSTRUCTION_RENAME:
+        case CSYNC_INSTRUCTION_SYNC:
+        case CSYNC_INSTRUCTION_CONFLICT:
+        case CSYNC_INSTRUCTION_TYPE_CHANGE:
+            break;
+        default:
+            continue;
+        }
+        for (const auto &path : {item->_file, item->_originalFile, item->_renameTarget}) {
+            for (auto folder = parentFolder(path); !folder.isEmpty() && !_changedFolders.contains(folder); folder = parentFolder(folder)) {
+                _changedFolders.insert(folder);
+            }
+        }
+    }
+}
+
+void OwncloudPropagator::markChangedFoldersInSync()
+{
+    const auto folders = std::exchange(_changedFolders, {});
+    const auto &vfs = syncOptions()._vfs;
+    for (const auto &folder : folders) {
+        const auto localPath = fullLocalPath(folder);
+        auto record = SyncJournalFileRecord{};
+        if (!_journal->getFileRecord(folder, &record) || !record.isValid() || record._type != ItemTypeDirectory || !FileSystem::fileExists(localPath)
+            || localPathContainsSymlink(folder) || vfs->isPlaceHolderInSync(localPath)) {
+            continue;
+        }
+        if (const auto result = vfs->updatePlaceholderMarkInSync(localPath, *SyncFileItem::fromSyncJournalFileRecord(record)); !result) {
+            qCWarning(lcPropagator) << "Could not mark the folder as synchronized" << folder << result.error();
+            continue;
+        }
+        Q_EMIT touchedFile(localPath);
+    }
+}
+
 qint64 OwncloudPropagator::smallFileSize()
 {
     const qint64 smallFileSize = 100 * 1024; //default to 1 MB. Not dynamic right now.
@@ -538,6 +593,8 @@ void OwncloudPropagator::start(SyncFileItemVector &&items)
 
     // process each item that is new and is a directory and make sure every parent in its tree has the instruction NEW instead of REMOVE
     adjustDeletedFoldersWithNewChildren(items);
+
+    collectChangedFolders(items);
 
     resetDelayedUploadTasks();
     _rootJob.reset(new PropagateRootDirectory(this));
@@ -715,12 +772,14 @@ void OwncloudPropagator::startFilePropagation(const SyncFileItemPtr &item,
 void OwncloudPropagator::addBulkPropagateDownloadItem(const SyncFileItemPtr &item, QStack<QPair<QString, PropagateDirectory *>> &directories)
 {
     auto bulkPropagatorDownloadJob = static_cast<BulkPropagatorDownloadJob*>(nullptr);
+    // One job for each folder: Windows creates all the placeholders of a job in the same folder, and the files of an
+    // unchanged folder, as the ones restored on the computer, are collected in the job of a folder above it.
     const auto foundBulkPrpagatorDownloadJobIt = std::find_if(std::cbegin(directories.top().second->_subJobs._jobsToDo),
                                                               std::cend(directories.top().second->_subJobs._jobsToDo),
-                                                              [](PropagatorJob *job)
+                                                              [&item](PropagatorJob *job)
                                                               {
                                                                   const auto bulkDownloadJob = qobject_cast<BulkPropagatorDownloadJob *>(job);
-                                                                  return bulkDownloadJob != nullptr;
+                                                                  return bulkDownloadJob != nullptr && bulkDownloadJob->accepts(*item);
                                                               }
                                                               );
 

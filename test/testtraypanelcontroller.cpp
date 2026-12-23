@@ -58,6 +58,13 @@ private Q_SLOTS:
         QVERIFY(!TrayPanelController::kindOf(madeAvailable));
     }
 
+    void theTrashIsAPageOfTheSite()
+    {
+        const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/pimdrive/?pasta=lixeira")};
+        QCOMPARE(TrayPanelController::trashUrl(QUrl{QStringLiteral("https://pimhub.app.br")}), expected);
+        QCOMPARE(TrayPanelController::trashUrl(QUrl{QStringLiteral("https://pimhub.app.br/")}), expected);
+    }
+
     void aNewOnlinePlaceholderCounts()
     {
         auto placeholder = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down);

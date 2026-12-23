@@ -14,7 +14,7 @@ produto da Nextcloud GmbH.
   o selo fica separado do logo por um vão transparente, que aparece bem na barra clara e na escura. `white` e `black`
   são os da opção de ícones monocromáticos.
 - **O painel ao lado do relógio** (pedido de 23/12/2026, a opção A): um clique no ícone abre o estado, os cinco últimos
-  arquivos e os botões Abrir pasta, Abrir o Hub, Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
+  arquivos e os botões Abrir pasta, Abrir o Hub, Lixeira (a do site), Pausar e Ajustes; dois cliques abrem a pasta; o botão direito, o menu de
   sempre. O nome do arquivo abre o arquivo, e o nome do cliente, a pasta dele. No Windows, entra no lugar do menu do
   Nextcloud. `src/gui/tray/traypanel.*` só desenha, `traypanelcontroller.*` liga ao programa e `recentfiles.*` guarda a
   lista em `arquivos-recentes.json`, na pasta dos dados (o que falta para os cinco vem do registro da sincronização). As
@@ -25,8 +25,13 @@ produto da Nextcloud GmbH.
   arquivos (mais de 3 na primeira sincronização depois de abrir), o PIMDrive pergunta antes de apagar do Hub, qualquer
   que seja a opção `promptDeleteAllFiles`; "Trazer de volta" devolve só os que sumiram. Os limites ficam em
   `src/gui/folder.cpp`.
+- **Os arquivos que voltam, cada um na sua pasta** (23/12/2026: cinco arquivos de uma cliente apareceram por segundos na
+  pasta de outro): o Windows cria de uma vez os marcadores de uma pasta só, e o Nextcloud juntava os de várias pastas
+  quando elas não tinham mudado no servidor. Agora há um trabalho por pasta (`BulkPropagatorDownloadJob::accepts`). E a
+  pasta em que algo mudou é marcada como sincronizada no fim (`OwncloudPropagator::markChangedFoldersInSync`): antes, o
+  Explorador a mostrava com as setas até a próxima conferência completa, de hora em hora.
 - **Os testes:** `.github/workflows/pimdrive-testes.yml` compila no Linux e roda os testes do motor da sincronização e do
-  painel a cada envio ao ramo `pimdrive`.
+  painel a cada envio ao ramo `pimdrive`; `pimdrive-testes-windows.yml` roda no Windows os dos arquivos sob demanda.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud
   (`admin/win/scripts`) a cada envio ao ramo `pimdrive` e publica o MSI como versão de teste. O registro de cada
   montagem fica no ramo `registros`.

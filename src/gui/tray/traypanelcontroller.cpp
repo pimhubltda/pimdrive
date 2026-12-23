@@ -5,13 +5,16 @@
 
 #include "traypanelcontroller.h"
 
+#include "account.h"
 #include "accountmanager.h"
 #include "accountstate.h"
 #include "activity/syncstatussummary.h"
 #include "common/syncjournaldb.h"
 #include "common/syncjournalfilerecord.h"
+#include "common/utility.h"
 #include "configfile.h"
 #include "folderman.h"
+#include "guiutility.h"
 #include "openfilemanager.h"
 #include "progressdispatcher.h"
 #include "theme.h"
@@ -26,6 +29,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QUrl>
+#include <QUrlQuery>
 
 #include <algorithm>
 #include <chrono>
@@ -105,6 +109,11 @@ std::optional<RecentFile::Kind> TrayPanelController::kindOf(const SyncFileItem &
     default:
         return {};
     }
+}
+
+QUrl TrayPanelController::trashUrl(const QUrl &server)
+{
+    return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
 }
 
 void TrayPanelController::recordItem(const QString &folderAlias, const SyncFileItemPtr &item)
@@ -228,6 +237,12 @@ void TrayPanelController::connectPanel()
         _panel->close();
         if (_user) {
             _user->openServer();
+        }
+    });
+    connect(_panel, &TrayPanel::openTrashRequested, this, [this] {
+        _panel->close();
+        if (_user) {
+            Utility::openBrowser(trashUrl(_user->accountState()->account()->url()));
         }
     });
     connect(_panel, &TrayPanel::openSettingsRequested, this, [this] {

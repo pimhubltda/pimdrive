@@ -25,6 +25,9 @@ public:
 
     [[nodiscard]] JobParallelism parallelism() const override;
 
+    /** @brief Whether the file is in the same folder as the files already added. */
+    [[nodiscard]] bool accepts(const SyncFileItem &item) const;
+
 public Q_SLOTS:
     void addDownloadItem(const OCC::SyncFileItemPtr &item);
 
