@@ -6,7 +6,7 @@
 name: PIMDrive testes
 on:
   push:
-    branches: [pimdrive]
+    branches: [pimdrive, pimdrive-testes]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,11 @@ jobs:
           fetch-depth: 1
       - name: Compilar
         run: |
+          # No Linux, o icone tem o nome do aplicativo no sistema
+          cp theme/colored/PIMDrive-icon.svg theme/colored/br.app.pimhub.pimdrive.pimdrive-icon.svg
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Debug -DQT_MAJOR_VERSION=6 -DQUICK_COMPILER=ON -DBUILD_UPDATER=ON -DBUILD_TESTING=1
+          # O plugin dos arquivos sob demanda (os testes o carregam ao rodar, sem depender dele na montagem)
+          alvos="nextcloudsync_vfs_suffix"
           for teste in $TESTES; do alvos="$alvos ${teste}Test"; done
           ninja -C build $alvos
       - name: Testar

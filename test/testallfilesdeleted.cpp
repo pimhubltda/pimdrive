@@ -358,7 +358,9 @@ private Q_SLOTS:
         QFETCH(bool, filesOnDemand);
         FakeFolder fakeFolder{FileInfo{}};
         if (filesOnDemand) {
-            fakeFolder.switchToVfs(QSharedPointer<Vfs>(createVfsFromPlugin(Vfs::WithSuffix).release()));
+            const auto vfs = QSharedPointer<Vfs>(createVfsFromPlugin(Vfs::WithSuffix).release());
+            QVERIFY(vfs);
+            fakeFolder.switchToVfs(vfs);
         }
         limitServerDeletions(fakeFolder, 3);
         for (const auto &folder : {"A", "B"}) {
