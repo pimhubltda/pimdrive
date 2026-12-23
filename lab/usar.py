@@ -12,7 +12,7 @@ def quadro(pg):
 def tente(nome, f):
     try: print('  ', nome, '->', f(), flush=True)
     except Exception as e: print('  ', nome, 'ERRO', repr(e)[:260], flush=True)
-ABAS = "[...document.querySelectorAll('.ribbon .ribtab')].filter(e=>e.offsetParent).map(e=>e.innerText.trim()).filter(Boolean)"
+ABAS = "[...document.querySelectorAll('.tabs .ribtab')].filter(e=>e.offsetParent).map(e=>e.innerText.trim()).filter(Boolean)"
 BOTOES = """[...document.querySelectorAll('.toolbar .panel.active .btn-toolbar, .toolbar .panel.active button')].filter(e=>e.offsetParent).map(e=>(e.classList.contains('disabled')||e.closest('.disabled')?'(x)':'')+((e.innerText||'').trim()||(e.getAttribute('data-original-title')||e.getAttribute('ratip')||e.title||e.getAttribute('aria-label')||'?')).replace(/\\s+/g,' '))"""
 with sync_playwright() as pw:
     b = pw.chromium.launch()
@@ -31,11 +31,11 @@ with sync_playwright() as pw:
         for n, a in enumerate(nomes):
             if n == 0: continue
             try:
-                f.locator('.ribbon .ribtab', has_text=a).first.click(); time.sleep(1.2); pg.screenshot(path=f'fotos/{nome}_aba{n}.png')
+                f.locator('.tabs .ribtab', has_text=a).first.click(); time.sleep(1.2); pg.screenshot(path=f'fotos/{nome}_aba{n}.png')
                 print('  ABA', a, '|', ' ; '.join(f.evaluate(BOTOES))[:900])
             except Exception as e: print('  ABA', a, 'ERRO', repr(e)[:160])
-        tente('menu arquivo', lambda: (f.locator('.ribbon .ribtab').first.click(), time.sleep(1.5), pg.screenshot(path=f'fotos/{nome}_arquivo.png'), f.evaluate("[...document.querySelectorAll('.panel-menu .fm-btn')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))[-1])
-        tente('voltar do arquivo', lambda: (f.locator('.ribbon .ribtab').nth(1).click(), time.sleep(1), 'ok')[-1])
+        tente('menu arquivo', lambda: (f.locator('.tabs .ribtab').first.click(), time.sleep(1.5), pg.screenshot(path=f'fotos/{nome}_arquivo.png'), f.evaluate("[...document.querySelectorAll('.panel-menu .fm-btn')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))[-1])
+        tente('voltar do arquivo', lambda: (f.locator('.tabs .ribtab').nth(1).click(), time.sleep(1), 'ok')[-1])
         print('LATERAIS', f.evaluate("[...document.querySelectorAll('.tool-menu button, .tool-menu .btn')].filter(e=>e.offsetParent).map(e=>e.getAttribute('data-original-title')||e.title||e.id)"))
     def salvar(pg, f, k):
         n = grav(k); f.evaluate('window.__api.asc_Save(false)')
@@ -96,7 +96,7 @@ with sync_playwright() as pw:
         print('===== PDF'); pg, f = abre('3'); pg.screenshot(path='fotos/pdf_0.png'); abas(pg, f, 'pdf')
         tente('modo de edicao', lambda: f.evaluate("(()=>{const m=PDFE.getController('Main'); const o=m.appOptions||{}; return JSON.stringify({isEdit:o.isEdit,isPDFEdit:o.isPDFEdit,canPDFEdit:o.canPDFEdit,canEdit:o.canEdit,isAnnot:o.isPDFAnnotate,isFill:o.isPDFFill})})()"))
         def editar():
-            for s in ("#id-toolbar-btn-edit-mode", "button:has-text('Editar PDF')", "button:has-text('Edit PDF')"):
+            for s in ("#id-toolbar-btn-edit-mode button", "[id*=edit-mode] button", "[id*=editmode] button", "button:has-text('Editar PDF')", "button:has-text('Edit PDF')", "button:has-text('Editar texto')"):
                 x = f.locator(s).first
                 if x.count() and x.is_visible(): x.click(); time.sleep(4); pg.screenshot(path='fotos/pdf_editar.png'); return s
             return 'sem o botao'
@@ -110,3 +110,10 @@ with sync_playwright() as pw:
             r = PdfReader(io.BytesIO(baixar('3'))); return len(r.pages), 'EDITADO' in (r.pages[0].extract_text() or ''), (r.pages[0].extract_text() or '')[:160]
         tente('conferir o pdf', verp); print('FORA', sorted(pg.fora)); pg.close()
     except Exception: traceback.print_exc()
+
+import base64, glob
+from PIL import Image
+for p in sorted(glob.glob('fotos/*.png')):
+    im = Image.open(p).convert('RGB'); im.thumbnail((1150, 1150)); o = io.BytesIO(); im.save(o, 'JPEG', quality=52)
+    t = base64.b64encode(o.getvalue()).decode(); print('FOTO', os.path.basename(p), len(t))
+    for i in range(0, len(t), 4000): print('F|' + t[i:i + 4000])

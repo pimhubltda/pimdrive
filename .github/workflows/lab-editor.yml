@@ -11,7 +11,7 @@ jobs:
       - name: Preparar
         run: |
           echo "127.0.0.1 lab.local" | sudo tee -a /etc/hosts
-          pip install -q playwright python-docx openpyxl reportlab pypdf
+          pip install -q playwright python-docx openpyxl reportlab pypdf pillow
           python -m playwright install --with-deps chromium | tail -1
           docker run -d --name editor -p 127.0.0.1:9981:80 --add-host lab.local:host-gateway -e WOPI_ENABLED=true -e JWT_ENABLED=true -e JWT_SECRET=laboratorio -e ALLOW_PRIVATE_IP_ADDRESS=true ghcr.io/euro-office/documentserver:latest
           docker run -d --name caddy --network host -v "$PWD/lab/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2
