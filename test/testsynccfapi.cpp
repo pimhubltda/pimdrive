@@ -146,6 +146,9 @@ private:
         for (const auto &path : paths) {
             fakeFolder.localModifier().remove(path);
         }
+        // With the files on demand of Windows, the first synchronization after a removal only makes sure that nothing moved.
+        QVERIFY(!fakeFolder.syncOnce());
+        QCOMPARE(questions, 0);
         QVERIFY(!fakeFolder.syncOnce());
         QCOMPARE(questions, 1);
         QVERIFY(fakeFolder.syncOnce());

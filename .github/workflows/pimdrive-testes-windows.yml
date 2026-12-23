@@ -137,7 +137,17 @@ jobs:
               $binFolder = "$buildFolder\bin"
 
               & ctest --output-on-failure --timeout 1200 -R '^(SyncCfApiTest|TrayPanelControllerTest)$'
-              if($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+              if($LASTEXITCODE -ne 0) {
+                  # no Windows, o resultado de cada teste nao sai na saida do ctest: roda de novo, com ele num arquivo
+                  $code = $LASTEXITCODE
+                  $env:PATH = "$binFolder;${{ github.workspace }}\${{ env.CRAFT_TARGET }}\bin;$env:PATH"
+                  $env:QT_QPA_PLATFORM = "offscreen"
+                  $result = "$env:RUNNER_TEMP\SyncCfApiTest.txt"
+                  $run = Start-Process -FilePath "$binFolder\SyncCfApiTest.exe" -ArgumentList "-o", "$result,txt" -NoNewWindow -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP\erro.txt" -RedirectStandardOutput "$env:RUNNER_TEMP\saida.txt"
+                  echo "saiu com $($run.ExitCode)"
+                  if (Test-Path $result) { Get-Content $result | Select-String -Pattern '^(PASS|FAIL|XFAIL|SKIP|Totals|QFATAL)|Loc:|Actual|Expected' }
+                  exit $code
+              }
           }
           
           runTests
