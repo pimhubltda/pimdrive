@@ -1,0 +1,12 @@
+{
+	auto_https off
+	admin off
+}
+http://lab.local:8080 {
+	handle_path /euro-office/* {
+		reverse_proxy 127.0.0.1:9981 {
+			header_up X-Forwarded-Host {host}:8080/euro-office
+		}
+	}
+	reverse_proxy 127.0.0.1:8090
+}
