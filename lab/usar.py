@@ -44,22 +44,32 @@ with sync_playwright() as pw:
             if grav(k) > n: return 'gravou'
         return 'NAO gravou'
     try:
-        print('===== TARJA: quando o portugues chega e se os nomes trocados na espera valem')
-        pg = b.new_context(viewport={'width': 1440, 'height': 860}).new_page(); pg.goto(B + '/host?f=3')
-        pg.evaluate("""() => { const t0 = Date.now(); window.__t = []; (function ver(n) { let w = null, V = null;
-          try { w = [...document.querySelectorAll('iframe')].map(x => x.contentWindow.document.querySelector('iframe')).filter(Boolean).map(x => x.contentWindow)[0]; V = w && w.PDFE && w.PDFE.Views; } catch (e) {}
-          const v = V && V.RedactTab && V.RedactTab.prototype.capRedactPages;
-          if (window.__t.length < 40 && (!window.__t.length || window.__t[window.__t.length - 1][1] !== String(v))) window.__t.push([Date.now() - t0, String(v)]);
-          if (v !== 'Redigir páginas') { if (n < 400) setTimeout(() => ver(n + 1), 150); return; }
-          Object.assign(V.Toolbar.prototype, {textTabRedact: 'Tarjar'}); Object.assign(V.RedactTab.prototype, {capMarkRedact: 'Marcar o que tarjar', capRedactPages: 'Tarjar páginas', capFindRedact: 'Encontrar e tarjar', capApplyRedactions: 'Aplicar as tarjas'});
-          window.__t.push([Date.now() - t0, 'trocou']); })(0); }""")
-        f = quadro(pg)
-        for _ in range(80):
-            if any('Document_Loaded' in m[1] for m in pg.evaluate('window.__msgs')): break
-            time.sleep(.5)
-        time.sleep(5); print('TEMPOS', pg.evaluate('window.__t'))
-        tente('entrar no modo', lambda: (f.evaluate("window.Common.NotificationCenter.trigger('pdf:mode-apply','edit')"), time.sleep(3), f.evaluate(ABAS))[-1])
-        f.locator('.tabs .ribtab', has_text=re.compile('Tarjar|Redigir')).first.click(); time.sleep(1.2); print('BOTOES', f.evaluate("[...document.querySelectorAll('.toolbar .panel.active button .caption, .toolbar .panel.active .caption')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))
-        pg.screenshot(path='fotos/tarja.png')
+        AUTO = """() => { const t0 = Date.now(); window.__e = []; (function ver(n) { try {
+          const w = [...document.querySelectorAll('iframe')].map(x => x.contentWindow.document.querySelector('iframe')).filter(Boolean).map(x => x.contentWindow)[0], P = w && w.PDFE;
+          const V = P && P.Views; if (V && V.RedactTab && V.RedactTab.prototype.capRedactPages === 'Redigir páginas') { V.Toolbar.prototype.textTabRedact = 'Tarjar'; V.RedactTab.prototype.capRedactPages = 'Tarjar páginas'; }
+          const M = P && P.getController && P.getController('Main'), T = P && P.getController && P.getController('Toolbar');
+          if (M && T && M._isDocReady && T._isDocReady && M.api) { window.__e.push(['pronto', Date.now() - t0]);
+            setTimeout(() => { try { if (!M.appOptions.canSwitchMode || M.appOptions.isPDFEdit) { window.__e.push('nao troca'); return; }
+              if (!M.api.asc_CheckEditPassword(null)) { window.__e.push('protegido'); return; }
+              w.Common.NotificationCenter.trigger('pdf:mode-apply', 'edit'); window.__e.push(['trocou', Date.now() - t0, M.appOptions.isPDFEdit]); } catch (e) { window.__e.push('erro ' + e); } }, 300); return; }
+        } catch (e) { if (window.__e.length < 5) window.__e.push('x ' + e); } if (n < 400) setTimeout(() => ver(n + 1), 150); })(0); }"""
+        for k in ('3', '4'):
+            print('===== ARQUIVO', k)
+            pg = b.new_context(viewport={'width': 1440, 'height': 860}).new_page(); er = []; pg.on('pageerror', lambda e: er.append(str(e)[:200])); pg.goto(B + '/host?f=' + k); pg.evaluate(AUTO); f = quadro(pg)
+            for _ in range(80):
+                if any('Document_Loaded' in m[1] for m in pg.evaluate('window.__msgs')): break
+                time.sleep(.5)
+            time.sleep(6); print('MODO', pg.evaluate('window.__e'), 'erros', er)
+            f.evaluate("window.__api = (window.Asc && window.Asc.editor) || window.editor; 1")
+            tente('abas', lambda: (f.evaluate(ABAS), f.evaluate("window.__api.isDocumentModified()"), f.evaluate("[...document.querySelectorAll('.asc-window')].filter(x=>x.offsetParent).map(x=>x.innerText)")))
+            tente('botoes', lambda: f.evaluate("[...document.querySelectorAll('.toolbar .panel.active .caption')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))
+            print('MUDOU avisado', [m[1][:120] for m in pg.evaluate('window.__msgs') if 'StateChange' in m[1] or 'Modified' in m[1]][:4])
+            if k == '3':
+                tente('editar', lambda: (f.locator('.toolbar .panel.active button, .toolbar .panel.active .btn-toolbar').filter(has_text=re.compile('Editar.*texto', re.S)).first.click(timeout=6000), time.sleep(1.5), pg.mouse.click(560, 330), time.sleep(1), pg.mouse.click(560, 330), time.sleep(1), pg.keyboard.press('Home'), pg.keyboard.type('EDITADO ', delay=40), time.sleep(1.5), f.evaluate("window.__api.isDocumentModified()"))[-1])
+                tente('salvar', lambda: salvar(pg, f, '3'))
+                def ver():
+                    from pypdf import PdfReader
+                    return 'EDITADO' in PdfReader(io.BytesIO(baixar('3'))).pages[0].extract_text()
+                tente('conferir', ver)
     except Exception:
         traceback.print_exc()

@@ -25,6 +25,9 @@ for n in range(3):
     for y in range(20): c.drawString(72, 720 - y * 18, FRASE[:88])
     c.showPage()
 c.save(); docs['3'] = ['Documento.pdf', b.getvalue()]
+from reportlab.lib.pdfencrypt import StandardEncryption
+b = io.BytesIO(); c = canvas.Canvas(b, encrypt=StandardEncryption('', ownerPassword='dono', canModify=0, canAnnotate=1))
+c.drawString(72, 700, FRASE[:88]); c.showPage(); c.save(); docs['4'] = ['Protegido.pdf', b.getvalue()]
 versao = {k: 1 for k in docs}
 gravacoes = []
 
