@@ -6,7 +6,7 @@
 name: PIMDrive testes no Windows
 on:
   push:
-    branches: [pimdrive, pimdrive-testes]
+    branches: [pimdrive-prova]
   workflow_dispatch:
 
 permissions:
