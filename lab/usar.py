@@ -33,30 +33,26 @@ with sync_playwright() as pw:
             time.sleep(8)
             print('docEditor', pg.evaluate(EXT)); print('dentro', f.evaluate(OUVIR))
             pg.screenshot(path=f'fotos/{nome}_1.png')
-            def passo(txt, espera=5):
-                time.sleep(espera)
-                t0 = f.evaluate('window.__t0'); l = f.evaluate('(() => { const x = window.__l.map(a => a.map(v => typeof v === "object" ? String(v) : v)); window.__l.length = 0; return x; })()')
-                e = pg.evaluate('(() => { const x = window.__in.slice(); window.__in.length = 0; return x; })()'); m = pg.evaluate('(() => { const x = window.__msgs.slice(); window.__msgs.length = 0; return x; })()')
-                print('--', txt); print('   motor', l); print('   gateway', [[a[0] - t0] + a[1:] for a in e if a[1] != 'onUserActivity']); print('   pagina', [[a[0] - t0, a[1][:120]] for a in m]); print('   gravou', [[g['t'] - t0, g['auto'], g['fim'], g['mudou']] for g in grav() if g['k'] == k])
-                print('   estado', f.evaluate('(() => { const a = window.__api; const q = n => { try { return a[n] ? a[n]() : "-"; } catch (e) { return "erro " + e.message; } }; return {mod: q("isDocumentModified"), amod: q("asc_isDocumentModified"), pode: q("asc_isDocumentCanSave")}; })()'), flush=True)
+            AVISO = "(() => [...document.querySelectorAll('.asc-window')].filter(x => x.offsetParent).map(x => x.innerText.slice(0, 90)))()"
             def digitar(t):
                 if nome == 'pdf': return
-                pg.mouse.click(600, 420); time.sleep(.3); pg.keyboard.type(t, delay=60)
-                if nome == 'xlsx': pg.keyboard.press('Enter')
-            passo('aberto', 1)
-            digitar('primeira mudanca'); passo('digitou', 8)
-            pg.keyboard.press('Control+s'); passo('Ctrl+S', 8)
-            digitar('segunda'); passo('digitou de novo', 6)
-            print('asc_Save', f.evaluate('(() => { try { return window.__api.asc_Save(false); } catch (e) { return "erro " + e.message; } })()')); passo('asc_Save(false)', 8)
-            digitar('terceira'); pg.keyboard.press('Control+s'); passo('digitou e Ctrl+S em seguida', 8)
-            pg.keyboard.press('Control+s'); passo('Ctrl+S sem mudanca', 6)
-            digitar('quarta'); time.sleep(6)
-            btn = f.evaluate('''() => [...document.querySelectorAll('[id*=close],[class*=close],[id*=save],[class*=save]')].filter(x => x.offsetParent).slice(0, 30).map(x => [x.id, String(x.className).slice(0, 80), Math.round(x.getBoundingClientRect().x), Math.round(x.getBoundingClientRect().y)])''')
-            print('botoes', btn)
-            x = f.query_selector('#btn-header-close, #header-btn-close, .btn-close-editor, #id-btn-close-editor') or f.query_selector('[id*=btn-close]')
-            print('X', x and x.get_attribute('id'))
-            if x: x.click()
-            passo('clicou no X com mudanca nao salva', 4); pg.screenshot(path=f'fotos/{nome}_2.png')
+                pg.mouse.click(600, 420); time.sleep(.3); pg.keyboard.type(t, delay=20)
+            def fechar():
+                x = f.query_selector('[id*=btn-close]') or f.query_selector('#btn-header-close, #header-btn-close, .btn-close-editor, #id-btn-close-editor')
+                pg.evaluate('window.__msgs.length = 0'); x.click(); time.sleep(1.5)
+                return f.evaluate(AVISO), [m[1][:60] for m in pg.evaluate('window.__msgs')], f.evaluate('window.__api.isDocumentModified ? window.__api.isDocumentModified() : "-"')
+            digitar('abc'); print('SEM O AJUSTE: X logo depois de digitar', fechar())
+            pg.screenshot(path=f'fotos/{nome}_2.png')
+            for n in f.query_selector_all('.asc-window button'):
+                if n.is_visible() and (n.inner_text() or '').strip().lower() in ('cancel', 'cancelar'): n.click(); break
+            time.sleep(3)
+            print('ajuste', f.evaluate("""() => { const app = window.DE || window.SSE || window.PDFE || window.PE; if (!app || !app.getController) return 'sem app'; const c = app.getController('Main');
+               if (!c || typeof c.onRequestClose !== 'function') return 'sem controller'; c.onRequestClose = function () { window.Common.Gateway.requestClose(); }; return 'ok'; }"""))
+            digitar('def'); print('COM O AJUSTE: X logo depois de digitar', fechar())
+            digitar('ghi'); r = fechar(); print('de novo', r)
+            print('salvar', f.evaluate('(() => { try { return String(window.__api.asc_Save(false)); } catch (e) { return "erro " + e.message; } })()')); time.sleep(4)
+            print('gravou', [[g['auto'], g['fim'], g['mudou']] for g in grav() if g['k'] == k], 'mod', f.evaluate('window.__api.isDocumentModified ? window.__api.isDocumentModified() : "-"'))
+            pg.screenshot(path=f'fotos/{nome}_3.png')
             pg.close(); time.sleep(12); print('depois de fechar', [[g['auto'], g['fim'], g['mudou']] for g in grav() if g['k'] == k], flush=True)
         except Exception as e:
             print('ERRO', nome, repr(e)[:600], flush=True)
