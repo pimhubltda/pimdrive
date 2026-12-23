@@ -7,9 +7,22 @@ from reportlab.pdfgen import canvas
 
 SITE = 'http://lab.local:8080'
 docs, travas = {}, {}
-b = io.BytesIO(); d = Document(); d.add_paragraph('Texto do laboratório.'); d.save(b); docs['1'] = ['um.docx', b.getvalue()]
-b = io.BytesIO(); w = Workbook(); w.active['A1'] = 'laboratório'; w.save(b); docs['2'] = ['dois.xlsx', b.getvalue()]
-b = io.BytesIO(); c = canvas.Canvas(b); c.drawString(72, 700, 'laboratorio'); c.save(); docs['3'] = ['tres.pdf', b.getvalue()]
+FRASE = 'O autor requereu administrativamente o benefício, conforme o processo juntado aos autos, e o pedido foi negado. '
+b = io.BytesIO(); d = Document(); d.sections[0].header.paragraphs[0].text = 'Escritório Exemplo'; d.add_heading('Petição de teste', 1)
+for n in range(14): d.add_paragraph(FRASE * 3)
+t = d.add_table(rows=3, cols=3); t.style = 'Table Grid'
+for r in t.rows:
+    for n, c in enumerate(r.cells): c.text = f'Célula {n}'
+d.save(b); docs['1'] = ['Petição.docx', b.getvalue()]
+b = io.BytesIO(); w = Workbook(); a = w.active; a.title = 'Cálculo'; a.append(['Mês', 'Salário', 'FGTS', 'Total'])
+for n in range(2, 14): a.append([f'{n - 1:02d}/2026', 3000.5 + n, 240.04, f'=B{n}+C{n}'])
+w.save(b); docs['2'] = ['Cálculo.xlsx', b.getvalue()]
+b = io.BytesIO(); c = canvas.Canvas(b)
+for n in range(3):
+    c.setFont('Helvetica-Bold', 16); c.drawString(72, 760, f'Documento {n + 1}'); c.setFont('Helvetica', 11)
+    for y in range(20): c.drawString(72, 720 - y * 18, FRASE[:88])
+    c.showPage()
+c.save(); docs['3'] = ['Documento.pdf', b.getvalue()]
 versao = {k: 1 for k in docs}
 gravacoes = []
 
@@ -44,6 +57,8 @@ class H(BaseHTTPRequestHandler):
 <script>window.__msgs=[];addEventListener('message',e=>{{window.__msgs.push([Date.now(),String(e.data).slice(0,300)])}});document.getElementById('f').submit()</script>''', 'text/html; charset=utf-8')
         elif p.path == '/gravacoes':
             self.manda(json.dumps(gravacoes))
+        elif p.path.startswith('/ver/'):
+            self.manda(docs[p.path.split('/')[2]][1], 'application/octet-stream')
         elif p.path.endswith('/contents'):
             self.manda(docs[p.path.split('/')[3]][1], 'application/octet-stream')
         elif p.path.startswith('/wopi/files/'):

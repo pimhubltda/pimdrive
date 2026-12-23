@@ -11,7 +11,7 @@ jobs:
       - name: Preparar
         run: |
           echo "127.0.0.1 lab.local" | sudo tee -a /etc/hosts
-          pip install -q playwright python-docx openpyxl reportlab
+          pip install -q playwright python-docx openpyxl reportlab pypdf
           python -m playwright install --with-deps chromium | tail -1
           docker run -d --name editor -p 127.0.0.1:9981:80 --add-host lab.local:host-gateway -e WOPI_ENABLED=true -e JWT_ENABLED=true -e JWT_SECRET=laboratorio -e ALLOW_PRIVATE_IP_ADDRESS=true ghcr.io/euro-office/documentserver:latest
           docker run -d --name caddy --network host -v "$PWD/lab/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2
@@ -19,7 +19,7 @@ jobs:
           for i in $(seq 1 100); do curl -s --max-time 3 http://127.0.0.1:9981/healthcheck | grep -q true && break; sleep 3; done
           curl -s http://127.0.0.1:9981/hosting/discovery | head -c 300
       - name: Testar
-        run: timeout 900 python lab/usar.py || true
+        run: timeout 1200 python lab/usar.py || true
       - name: Registro
         if: always()
         run: cat host.log | tail -150; docker logs editor --tail 20
