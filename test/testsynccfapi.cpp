@@ -156,6 +156,18 @@ private:
         disconnect(connection);
     }
 
+    static void insertReadOnlyFiles(FakeFolder &fakeFolder, const QStringList &files)
+    {
+        for (const auto &file : files) {
+            fakeFolder.remoteModifier().insert(file);
+            fakeFolder.remoteModifier().find(file)->permissions = RemotePermissions::fromServerString(u"G"_s);
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        for (const auto &file : files) {
+            CFVERIFY_VIRTUAL(fakeFolder, file);
+        }
+    }
+
 private Q_SLOTS:
     void initTestCase()
     {
@@ -1582,6 +1594,57 @@ private Q_SLOTS:
 
         restoreRemovedFiles(fakeFolder, files + QStringList{u"Processos/Ana/Audios"_s});
 
+        for (const auto &folder : folders) {
+            QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
+        }
+    }
+
+    // The files that the server does not let anyone delete come back at once, without a question and with no folder in the
+    // list of changes: the folders did not change on the server. Each file comes back in its own folder.
+    void testReadOnlyFilesRestoredInSeveralFolders()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}, FileInfo{u"Bia"_s}}}, FileInfo{u"Modelos"_s}}}};
+        setupVfs(fakeFolder);
+        const auto files = QStringList{
+            u"Modelos/Contrato.docx"_s,
+            u"Processos/Ana/Historico.pdf"_s,
+            u"Processos/Bia/Contrato assinado.pdf"_s,
+            u"Processos/Bia/Historico.pdf"_s,
+        };
+        insertReadOnlyFiles(fakeFolder, files);
+        const auto remoteState = fakeFolder.currentRemoteState();
+
+        for (const auto &file : files) {
+            fakeFolder.localModifier().remove(file);
+        }
+        QVERIFY(fakeFolder.syncOnce());
+
+        for (const auto &file : files) {
+            CFVERIFY_VIRTUAL(fakeFolder, file);
+        }
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Modelos"_s).entryList(QDir::Files), QStringList{u"Contrato.docx"_s});
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Processos/Ana"_s).entryList(QDir::Files), QStringList{u"Historico.pdf"_s});
+        QCOMPARE(QDir(fakeFolder.localPath() + u"Processos/Bia"_s).entryList(QDir::Files),
+                 (QStringList{u"Contrato assinado.pdf"_s, u"Historico.pdf"_s}));
+        QCOMPARE(fakeFolder.currentRemoteState(), remoteState);
+    }
+
+    // Explorer shows a folder as pending while it is not marked as synchronized.
+    void testFolderIsInSyncAfterItsReadOnlyFileIsRestored()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Processos"_s, {FileInfo{u"Ana"_s}}}}}};
+        setupVfs(fakeFolder);
+        const auto file = u"Processos/Ana/Historico.pdf"_s;
+        insertReadOnlyFiles(fakeFolder, {file});
+        const auto folders = QStringList{u"Processos"_s, u"Processos/Ana"_s};
+        for (const auto &folder : folders) {
+            QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
+        }
+
+        fakeFolder.localModifier().remove(file);
+        QVERIFY(fakeFolder.syncOnce());
+
+        CFVERIFY_VIRTUAL(fakeFolder, file);
         for (const auto &folder : folders) {
             QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
         }
