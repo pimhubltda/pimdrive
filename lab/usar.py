@@ -44,41 +44,22 @@ with sync_playwright() as pw:
             if grav(k) > n: return 'gravou'
         return 'NAO gravou'
     try:
-        print('===== WORD'); pg, f = abre('1'); pg.screenshot(path='fotos/word_0.png')
-        tente('menu', lambda: (f.locator('.tabs .ribtab').first.click(), time.sleep(1.5), f.evaluate("[...document.querySelectorAll('.panel-menu .fm-btn')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))[-1]); pg.close()
-        print('===== PDF'); pg, f = abre('3')
-        MUDOU = "window.__api.isDocumentModified ? window.__api.isDocumentModified() : '-'"
-        TARJA = """(()=>{const V=PDFE.Views, C=PDFE.Controllers, r=[];
-          const por=(alvo,o)=>{ if(!alvo) return r.push('sem'); Object.assign(alvo.prototype||alvo,o); r.push('ok') };
-          por(V.RedactTab,{capMarkRedact:'Marcar o que tarjar',capRedactPages:'Tarjar páginas',capFindRedact:'Encontrar e tarjar',capApplyRedactions:'Aplicar as tarjas'});
-          por(V.Toolbar,{textTabRedact:'Tarjar'}); por(V.DocumentHolder,{textRedact:'Tarjar texto',tipRedact:'Tarjar texto'});
-          return r.join() + ' ' + PDFE.getController('Toolbar').toolbar.textTabRedact })()"""
-        tente('nomes da tarja', lambda: f.evaluate(TARJA))
-        tente('entrar no modo', lambda: (f.evaluate("window.Common.NotificationCenter.trigger('pdf:mode-apply','edit')"), time.sleep(3), f.evaluate(ABAS), f.evaluate(MUDOU))[-2:])
-        def ver():
-            from pypdf import PdfReader
-            r = PdfReader(io.BytesIO(baixar('3'))); return len(r.pages), [('EDITADO' in (p.extract_text() or '')) for p in r.pages], [p.get('/Rotate') for p in r.pages], (r.pages[0].extract_text() or '')[:130]
-        def botao(t): 
-            x = f.locator('.toolbar .panel.active button, .toolbar .panel.active .btn-toolbar').filter(has_text=re.compile(t, re.S)).first; x.click(timeout=6000); time.sleep(1.5)
-        tente('selecionar', lambda: (botao('Selecionar'), 'ok')[-1])
-        tente('editar texto', lambda: (botao('Editar.*texto'), pg.screenshot(path='fotos/pdf_t1.png'), f.evaluate(MUDOU))[-1])
-        tente('clicar e escrever', lambda: (pg.mouse.click(560, 330), time.sleep(1), pg.mouse.click(560, 330), time.sleep(1), pg.keyboard.press('Home'), pg.keyboard.type('EDITADO ', delay=40), time.sleep(1.5), pg.screenshot(path='fotos/pdf_t2.png'), f.evaluate(MUDOU))[-1])
-        tente('salvar', lambda: salvar(pg, f, '3')); tente('conferir', ver)
-        tente('girar', lambda: (pg.keyboard.press('Escape'), botao('Girar'), pg.screenshot(path='fotos/pdf_t3.png'), f.evaluate(MUDOU))[-1])
-        pg.keyboard.press('Escape'); f.locator('.tabs .ribtab', has_text=re.compile('Tarjar|Redigir')).first.click(); time.sleep(1.2); pg.screenshot(path='fotos/pdf_t4.png')
-        tente('marcar', lambda: (botao('Marcar'), pg.mouse.move(420, 325), pg.mouse.down(), pg.mouse.move(760, 335, steps=8), pg.mouse.up(), time.sleep(1.5), pg.screenshot(path='fotos/pdf_t5.png'), f.evaluate(MUDOU))[-1])
-        tente('aplicar', lambda: (botao('Aplicar'), time.sleep(2), pg.screenshot(path='fotos/pdf_t6.png'), f.evaluate("[...document.querySelectorAll('.asc-window')].filter(x=>x.offsetParent).map(x=>x.innerText)"))[-1])
-        tente('confirmar', lambda: (f.locator('.asc-window button').filter(has_text=re.compile('Aplicar|OK|Sim')).first.click(timeout=5000), time.sleep(3), pg.screenshot(path='fotos/pdf_t7.png'), f.evaluate(MUDOU))[-1])
-        tente('salvar 2', lambda: salvar(pg, f, '3'))
-        def tarja():
-            from pypdf import PdfReader
-            t = PdfReader(io.BytesIO(baixar('3'))).pages[0].extract_text(); return t.count('O autor requereu'), len(t)
-        tente('o texto tarjado saiu do arquivo?', tarja); tente('conferir 2', ver); pg.close()
-    except Exception: traceback.print_exc()
-
-import base64, glob
-from PIL import Image
-for p in sorted(glob.glob('fotos/*.png')):
-    im = Image.open(p).convert('RGB'); im.thumbnail((1150, 1150)); o = io.BytesIO(); im.save(o, 'JPEG', quality=52)
-    t = base64.b64encode(o.getvalue()).decode(); print('FOTO', os.path.basename(p), len(t))
-    for i in range(0, len(t), 4000): print('F|' + t[i:i + 4000])
+        print('===== TARJA: quando o portugues chega e se os nomes trocados na espera valem')
+        pg = b.new_context(viewport={'width': 1440, 'height': 860}).new_page(); pg.goto(B + '/host?f=3')
+        pg.evaluate("""() => { const t0 = Date.now(); window.__t = []; (function ver(n) { let w = null, V = null;
+          try { w = [...document.querySelectorAll('iframe')].map(x => x.contentWindow.document.querySelector('iframe')).filter(Boolean).map(x => x.contentWindow)[0]; V = w && w.PDFE && w.PDFE.Views; } catch (e) {}
+          const v = V && V.RedactTab && V.RedactTab.prototype.capRedactPages;
+          if (window.__t.length < 40 && (!window.__t.length || window.__t[window.__t.length - 1][1] !== String(v))) window.__t.push([Date.now() - t0, String(v)]);
+          if (v !== 'Redigir páginas') { if (n < 400) setTimeout(() => ver(n + 1), 150); return; }
+          Object.assign(V.Toolbar.prototype, {textTabRedact: 'Tarjar'}); Object.assign(V.RedactTab.prototype, {capMarkRedact: 'Marcar o que tarjar', capRedactPages: 'Tarjar páginas', capFindRedact: 'Encontrar e tarjar', capApplyRedactions: 'Aplicar as tarjas'});
+          window.__t.push([Date.now() - t0, 'trocou']); })(0); }""")
+        f = quadro(pg)
+        for _ in range(80):
+            if any('Document_Loaded' in m[1] for m in pg.evaluate('window.__msgs')): break
+            time.sleep(.5)
+        time.sleep(5); print('TEMPOS', pg.evaluate('window.__t'))
+        tente('entrar no modo', lambda: (f.evaluate("window.Common.NotificationCenter.trigger('pdf:mode-apply','edit')"), time.sleep(3), f.evaluate(ABAS))[-1])
+        f.locator('.tabs .ribtab', has_text=re.compile('Tarjar|Redigir')).first.click(); time.sleep(1.2); print('BOTOES', f.evaluate("[...document.querySelectorAll('.toolbar .panel.active button .caption, .toolbar .panel.active .caption')].filter(e=>e.offsetParent).map(e=>e.innerText.trim())"))
+        pg.screenshot(path='fotos/tarja.png')
+    except Exception:
+        traceback.print_exc()
