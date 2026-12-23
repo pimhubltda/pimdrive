@@ -54,6 +54,8 @@ constexpr auto versionC = "version";
 // How many files may disappear from the server without asking, once the client is running and when it has just started.
 constexpr auto maximumUnconfirmedServerDeletions = 20;
 constexpr auto maximumUnconfirmedServerDeletionsAtStart = 3;
+
+constexpr auto maximumAnnouncedNewOnlineFolders = 5;
 #endif
 }
 
@@ -1627,12 +1629,24 @@ void Folder::createTrashShortcut()
 
 void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
 {
-    // A folder that is new because it was removed here comes back with a message, and is not news.
+    auto changed = QStringList{};
+    auto created = QStringList{};
     for (const auto &item : items) {
-        if (item->_type == ItemTypeVirtualDirectory && item->_direction == SyncFileItem::Down && item->_errorString.isEmpty()
-            && (item->_instruction == CSYNC_INSTRUCTION_NEW || item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA)) {
-            Q_EMIT ProgressDispatcher::instance()->onlineFolderChanged(alias(), item);
+        if (item->_type != ItemTypeVirtualDirectory || item->_direction != SyncFileItem::Down) {
+            continue;
         }
+        if (item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {
+            changed.append(item->_file);
+        } else if (item->_instruction == CSYNC_INSTRUCTION_NEW) {
+            created.append(item->_file);
+        }
+    }
+    // Many new folders at once are not news: the folder was just connected, or its content is coming back.
+    if (created.size() <= maximumAnnouncedNewOnlineFolders) {
+        changed.append(created);
+    }
+    if (!changed.isEmpty()) {
+        Q_EMIT ProgressDispatcher::instance()->onlineFoldersChanged(alias(), changed);
     }
 }
 

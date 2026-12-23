@@ -167,23 +167,39 @@ private Q_SLOTS:
         QVERIFY(recent.latest(100).isEmpty());
     }
 
-    void aFolderIsRememberedAsOne()
+    void filesOfAnOnlineFolder()
     {
         const auto directory = QTemporaryDir{};
+        const auto root = directory.path();
         const auto storage = directory.filePath("lista.json");
         const auto folder = QStringLiteral("Processos/A/Processo 1");
-        QVERIFY(QDir(directory.path()).mkpath(folder));
+        const auto now = QDateTime::currentDateTime();
+        const auto online = [&](const QString &name, const int secondsAgo) {
+            return RecentFile{root, folder + "/" + name, RecentFile::Kind::Received, now.addSecs(-secondsAgo)};
+        };
+        createFile(root, "local.pdf");
         {
             auto recent = RecentFiles{storage};
-            recent.add({directory.path(), folder, RecentFile::Kind::Received, QDateTime::currentDateTime(), 1, true});
-            recent.add({directory.path(), folder, RecentFile::Kind::Updated, QDateTime::currentDateTime(), 1, true});
+            recent.add({root, "local.pdf", RecentFile::Kind::Sent, now.addSecs(-20)});
+            recent.setOnlineFiles(root, folder, {online("1.pdf", 10), online("2.pdf", 30)});
         }
-        const auto latest = RecentFiles{storage}.latest(5);
-        QCOMPARE(latest.size(), 1);
-        QVERIFY(latest.constFirst().isFolder);
-        QCOMPARE(latest.constFirst().kind, RecentFile::Kind::Updated);
-        QCOMPARE(latest.constFirst().fileName(), "Processo 1");
-        QCOMPARE(latest.constFirst().place().name, "A");
+        auto recent = RecentFiles{storage};
+        // They are not on the computer, and stay in the list anyway.
+        QCOMPARE(paths(recent.latest(5)), (QStringList{folder + "/1.pdf", "local.pdf", folder + "/2.pdf"}));
+
+        // Documents joined into one: the pieces leave and the file is updated. Another folder is not touched.
+        recent.setOnlineFiles(root, "Processos/A/Processo 2", {RecentFile{root, "Processos/A/Processo 2/3.pdf", RecentFile::Kind::Received, now.addSecs(-5)}});
+        recent.setOnlineFiles(root, folder, {online("2.pdf", 0)});
+        QCOMPARE(paths(recent.latest(5)), (QStringList{folder + "/2.pdf", "Processos/A/Processo 2/3.pdf", "local.pdf"}));
+        QCOMPARE(recent.latest(1).constFirst().kind, RecentFile::Kind::Updated);
+
+        // The same listing again changes nothing.
+        recent.setOnlineFiles(root, folder, {online("2.pdf", 0)});
+        QCOMPARE(recent.latest(1).constFirst().kind, RecentFile::Kind::Updated);
+
+        // The folder was opened on the computer, and from then on its files come from the synchronization.
+        recent.add({root, folder + "/2.pdf", RecentFile::Kind::Updated, now.addSecs(1)});
+        QCOMPARE(paths(recent.latest(5)), (QStringList{"Processos/A/Processo 2/3.pdf", "local.pdf"}));
     }
 
     void deletionsStayAndAreGroupedByPlace()

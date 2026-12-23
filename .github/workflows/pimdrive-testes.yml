@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 120
     container: ghcr.io/nextcloud/continuous-integration-client-qt6:client-sid-6.10.2-4
     env:
-      TESTES: AllFilesDeleted SyncEngine SyncDelete SyncVirtualFiles SyncMove LocalDiscovery Permissions RecentFiles TrayPanel TrayPanelController TrashShortcut ExcludedFiles
+      TESTES: AllFilesDeleted SyncEngine SyncDelete SyncVirtualFiles SyncMove LocalDiscovery Permissions RecentFiles TrayPanel TrayPanelController OnlineFolderNews TrashShortcut ExcludedFiles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

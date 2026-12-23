@@ -15,6 +15,7 @@
 #include "configfile.h"
 #include "folderman.h"
 #include "guiutility.h"
+#include "onlinefoldernews.h"
 #include "openfilemanager.h"
 #include "progressdispatcher.h"
 #include "theme.h"
@@ -75,7 +76,16 @@ void TrayPanelController::startRecording()
     const auto storagePath = QDir(ConfigFile().configPath()).filePath(QStringLiteral("arquivos-recentes.json"));
     s_recentFiles = new RecentFiles(storagePath, QCoreApplication::instance());
     connect(ProgressDispatcher::instance(), &ProgressDispatcher::itemCompleted, s_recentFiles.data(), &TrayPanelController::recordItem);
-    connect(ProgressDispatcher::instance(), &ProgressDispatcher::onlineFolderChanged, s_recentFiles.data(), &TrayPanelController::recordOnlineFolder);
+    const auto news = new OnlineFolderNews(s_recentFiles.data(), s_recentFiles.data());
+    connect(ProgressDispatcher::instance(), &ProgressDispatcher::onlineFoldersChanged, news, [news](const QString &folderAlias, const QStringList &paths) {
+        const auto folder = FolderMan::instance()->folder(folderAlias);
+        if (!folder || !folder->accountState()) {
+            return;
+        }
+        for (const auto &path : paths) {
+            news->look(folder->accountState()->account(), folder->path(), folder->remotePathTrailingSlash(), path);
+        }
+    });
     connect(AccountManager::instance(), &AccountManager::accountRemoved, s_recentFiles.data(), [] {
         s_recentFiles->clear();
     });
@@ -112,21 +122,6 @@ std::optional<RecentFile::Kind> TrayPanelController::kindOf(const SyncFileItem &
     }
 }
 
-std::optional<RecentFile::Kind> TrayPanelController::kindOfOnlineFolder(const SyncFileItem &item)
-{
-    if (item._type != ItemTypeVirtualDirectory || item._direction != SyncFileItem::Down) {
-        return {};
-    }
-    switch (item._instruction) {
-    case CSYNC_INSTRUCTION_NEW:
-        return RecentFile::Kind::Received;
-    case CSYNC_INSTRUCTION_UPDATE_METADATA:
-        return RecentFile::Kind::Updated;
-    default:
-        return {};
-    }
-}
-
 QUrl TrayPanelController::trashUrl(const QUrl &server)
 {
     return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
@@ -144,17 +139,6 @@ void TrayPanelController::recordItem(const QString &folderAlias, const SyncFileI
     }
     if (const auto kind = kindOf(*item)) {
         s_recentFiles->add({folder->path(), item->destination(), *kind, QDateTime::currentDateTime()});
-    }
-}
-
-void TrayPanelController::recordOnlineFolder(const QString &folderAlias, const SyncFileItemPtr &item)
-{
-    const auto folder = FolderMan::instance()->folder(folderAlias);
-    if (!s_recentFiles || !folder || !item) {
-        return;
-    }
-    if (const auto kind = kindOfOnlineFolder(*item)) {
-        s_recentFiles->add({folder->path(), item->destination(), *kind, QDateTime::currentDateTime(), 1, true});
     }
 }
 

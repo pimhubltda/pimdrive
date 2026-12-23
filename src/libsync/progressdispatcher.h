@@ -282,8 +282,12 @@ Q_SIGNALS:
      */
     void itemCompleted(const QString &folder, const OCC::SyncFileItemPtr &item, const OCC::ErrorCategory category);
 
-    /** @brief PIMHub LTDA: something arrived in a folder whose content is only online, so none of its files are announced. */
-    void onlineFolderChanged(const QString &folder, const OCC::SyncFileItemPtr &item);
+    /**
+     * @brief PIMHub LTDA: something changed in these folders, whose content is only online.
+     *
+     * The synchronization does not look inside them, so itemCompleted() is never emitted for their files.
+     */
+    void onlineFoldersChanged(const QString &folder, const QStringList &paths);
 
     /**
      * @brief A new folder-wide sync error was seen.

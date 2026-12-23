@@ -35,9 +35,11 @@ produto da Nextcloud GmbH.
   computador. A versão nova só religava as que mudavam, e para o Explorador basta uma pasta comum, ou marcada como não
   sincronizada, para todas as de cima ficarem com as setas. Agora a conferência completa (ao abrir e de hora em hora)
   religa todas (`Vfs::isFolderInSync`, em `ProcessDirectoryJob::processFileFinalize`), também as que estão só na nuvem.
-- **O processo só na nuvem no painel** (23/12/2026: os documentos do PIMTransfer não apareciam): dessas pastas, o
-  sincronizador sabe que algo mudou, mas não quais arquivos. O painel mostra a pasta do processo, e o clique a abre
-  (`ProgressDispatcher::onlineFolderChanged`).
+- **Os arquivos do processo só na nuvem no painel** (23/12/2026: os documentos do PIMTransfer não apareciam; "o OneDrive
+  só mostra arquivos no painel e não pastas"): dessas pastas, o sincronizador sabe que algo mudou, mas não olha dentro.
+  O painel pergunta ao Hub quais arquivos chegaram (`src/gui/tray/onlinefoldernews.*`: um PROPFIND da pasta que mudou,
+  uns segundos depois da última mudança, com o `nc:upload_time`, do Hub v1134 em diante). O programa nunca consulta esses
+  arquivos no disco (`RecentFile::isInOnlineFolder`): o Windows ficaria esperando por ele mesmo.
 - **A Lixeira no Explorador** (23/12/2026): o atalho `Lixeira.url`, ao lado de Processos, abre a Lixeira do Hub
   (`src/gui/trashshortcut.*`; conferido na 1ª sincronização depois de abrir). É um atalho, e não uma pasta: o que se
   apaga ou se move numa pasta do Explorador vale para o Hub. Ele fica fora da sincronização (`csync_exclude.cpp`).

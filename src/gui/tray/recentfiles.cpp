@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -190,14 +191,43 @@ void RecentFiles::complete(const QList<RecentFile> &files)
         return;
     }
 
+    sortByTime();
+    scheduleSave();
+    Q_EMIT changed();
+}
+
+void RecentFiles::setOnlineFiles(const QString &root, const QString &folder, const QList<RecentFile> &files)
+{
+    auto known = QHash<QString, RecentFile>{};
+    _files.removeIf([&](const RecentFile &file) {
+        if (!file.isInOnlineFolder || file.root != root || file.relativePath.section(QLatin1Char('/'), 0, -2) != folder) {
+            return false;
+        }
+        known.insert(file.relativePath, file);
+        return true;
+    });
+
+    for (auto file : files) {
+        file.isInOnlineFolder = true;
+        if (const auto before = known.constFind(file.relativePath); before != known.cend()) {
+            file.kind = file.when > before->when ? RecentFile::Kind::Updated : before->kind;
+        }
+        forget(root, file.relativePath);
+        _files.append(file);
+    }
+    sortByTime();
+    scheduleSave();
+    Q_EMIT changed();
+}
+
+void RecentFiles::sortByTime()
+{
     std::stable_sort(_files.begin(), _files.end(), [](const RecentFile &left, const RecentFile &right) {
         return left.when > right.when;
     });
     if (_files.size() > maximumStoredFiles) {
         _files.resize(maximumStoredFiles);
     }
-    scheduleSave();
-    Q_EMIT changed();
 }
 
 void RecentFiles::clear()
@@ -214,7 +244,7 @@ QList<RecentFile> RecentFiles::latest(const int limit) const
         if (files.size() >= limit) {
             break;
         }
-        if (file.kind == RecentFile::Kind::Deleted || QFileInfo::exists(file.path())) {
+        if (file.kind == RecentFile::Kind::Deleted || file.isInOnlineFolder || QFileInfo::exists(file.path())) {
             files.append(file);
         }
     }
@@ -256,7 +286,7 @@ void RecentFiles::save()
             {QStringLiteral("kind"), kindKey(file.kind)},
             {QStringLiteral("when"), file.when.toUTC().toString(Qt::ISODate)},
             {QStringLiteral("count"), file.count},
-            {QStringLiteral("folder"), file.isFolder},
+            {QStringLiteral("online"), file.isInOnlineFolder},
         });
     }
 
@@ -283,7 +313,7 @@ void RecentFiles::load()
             kindFromKey(entry.value(QStringLiteral("kind")).toString()),
             QDateTime::fromString(entry.value(QStringLiteral("when")).toString(), Qt::ISODate).toLocalTime(),
             std::max(1, entry.value(QStringLiteral("count")).toInt(1)),
-            entry.value(QStringLiteral("folder")).toBool(),
+            entry.value(QStringLiteral("online")).toBool(),
         };
         if (!file.root.isEmpty() && !file.relativePath.isEmpty() && file.when.isValid() && _files.size() < maximumStoredFiles) {
             _files.append(file);

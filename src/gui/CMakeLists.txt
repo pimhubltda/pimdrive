@@ -460,6 +460,8 @@ IF( NOT APPLE )
         localnetworkpermission.cpp
         tray/recentfiles.h
         tray/recentfiles.cpp
+        tray/onlinefoldernews.h
+        tray/onlinefoldernews.cpp
         trashshortcut.h
         trashshortcut.cpp
         tray/traypanel.h

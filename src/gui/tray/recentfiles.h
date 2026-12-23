@@ -14,7 +14,7 @@
 namespace OCC
 {
 
-/** @brief A synchronized file shown in the tray panel, or a folder whose content is only online. */
+/** @brief A synchronized file shown in the tray panel. */
 struct RecentFile
 {
     /** @brief What the synchronization did with the file. */
@@ -38,7 +38,11 @@ struct RecentFile
     Kind kind = Kind::Received;
     QDateTime when;
     int count = 1; //!< More than one for the files deleted together from the same place, which share an entry.
-    bool isFolder = false; //!< Something changed inside the folder, but its files are not known on this computer.
+    /**
+     * The file is in a folder whose content is only online. Asking the system for such a file makes it wait for this
+     * program, so the program itself must never do it.
+     */
+    bool isInOnlineFolder = false;
 
     [[nodiscard]] QString path() const;
 
@@ -81,6 +85,13 @@ public:
     /** @brief Forgets the file, or every file below the folder, with this path. */
     void remove(const QString &root, const QString &relativePath);
 
+    /**
+     * @brief Exchanges what the list knows of a folder with its content only online for these files, ordered by time.
+     *
+     * A file that was already there and is newer now counts as updated.
+     */
+    void setOnlineFiles(const QString &root, const QString &folder, const QList<RecentFile> &files);
+
     /** @brief Adds the files that the list does not have, ordered by time, without replacing any entry. */
     void complete(const QList<RecentFile> &files);
 
@@ -97,6 +108,7 @@ Q_SIGNALS:
 private:
     void load();
     bool forget(const QString &root, const QString &relativePath);
+    void sortByTime();
     void scheduleSave();
 
     QString _storagePath;

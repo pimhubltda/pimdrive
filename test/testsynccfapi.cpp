@@ -1733,6 +1733,26 @@ private Q_SLOTS:
         QCOMPARE(dbRecord(fakeFolder, folder)._type, ItemTypeVirtualDirectory);
     }
 
+    // The tray panel opens such a file by its path, before anyone opened the folder.
+    void testAFileOfAnOnlineFolderOpensByItsPath()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Ana"_s}}}};
+        setupVfs(fakeFolder);
+        fakeFolder.remoteModifier().mkdir(u"Ana/Processo"_s);
+        fakeFolder.remoteModifier().insert(u"Ana/Processo/1.txt"_s, 64);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(placeholderState(fakeFolder.localPath() + u"Ana/Processo"_s) & CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK);
+
+        auto reader = QProcess{};
+        reader.setProgram(u"cmd.exe"_s);
+        reader.setNativeArguments(u"/c type \"%1\""_s.arg(QDir::toNativeSeparators(fakeFolder.localPath() + u"Ana/Processo/1.txt"_s)));
+        auto finished = QSignalSpy{&reader, &QProcess::finished};
+        reader.start();
+        QVERIFY(finished.wait(60000));
+        QCOMPARE(reader.exitCode(), 0);
+        QCOMPARE(reader.readAllStandardOutput(), QByteArray(64, 'W'));
+    }
+
     void testTheTrashShortcutIsNotPending()
     {
         auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Ana"_s}}}};

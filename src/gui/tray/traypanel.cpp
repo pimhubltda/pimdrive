@@ -447,12 +447,21 @@ protected:
             painter.fillRect(rect(), colors.hover);
         }
 
+        const auto badge = badgeFor(_file.fileName());
         const auto badgeRect = QRectF(sideMargin + 0.5, (height() - badgeHeight) / 2.0, badgeWidth - 1, badgeHeight - 1);
-        if (_file.isFolder) {
-            drawFolder(painter, badgeRect);
-        } else {
-            drawBadge(painter, badgeRect, badgeFor(_file.fileName()));
-        }
+        auto paper = QPainterPath{};
+        paper.addRoundedRect(badgeRect, 4, 4);
+        painter.fillPath(paper, colors.paper);
+        painter.save();
+        painter.setClipPath(paper);
+        const auto labelRect = QRectF{badgeRect.left(), badgeRect.bottom() - badgeLabelHeight, badgeRect.width(), badgeLabelHeight};
+        painter.fillRect(labelRect, badge.color);
+        painter.restore();
+        painter.setPen(colors.border);
+        painter.drawPath(paper);
+        painter.setPen(Qt::white);
+        painter.setFont(fontOfSize(this, badgeFontSize, QFont::Bold));
+        painter.drawText(labelRect, Qt::AlignCenter, badge.label);
 
         const auto left = textLeft();
         const auto textWidth = width() - left - sideMargin;
@@ -521,39 +530,6 @@ private:
     [[nodiscard]] static constexpr int detailTop()
     {
         return fileRowPadding + fileNameHeight;
-    }
-
-    void drawBadge(QPainter &painter, const QRectF &badgeRect, const Badge &badge) const
-    {
-        const auto &colors = colorsFor(this);
-        auto paper = QPainterPath{};
-        paper.addRoundedRect(badgeRect, 4, 4);
-        painter.fillPath(paper, colors.paper);
-        painter.save();
-        painter.setClipPath(paper);
-        const auto labelRect = QRectF{badgeRect.left(), badgeRect.bottom() - badgeLabelHeight, badgeRect.width(), badgeLabelHeight};
-        painter.fillRect(labelRect, badge.color);
-        painter.restore();
-        painter.setPen(colors.border);
-        painter.drawPath(paper);
-        painter.setPen(Qt::white);
-        painter.setFont(fontOfSize(this, badgeFontSize, QFont::Bold));
-        painter.drawText(labelRect, Qt::AlignCenter, badge.label);
-    }
-
-    static void drawFolder(QPainter &painter, const QRectF &badgeRect)
-    {
-        static const auto back = QColor{0xC99A1E};
-        static const auto front = QColor{0xF2C230};
-        const auto body = QRectF{badgeRect.left(), badgeRect.center().y() - badgeRect.width() * 0.36, badgeRect.width(), badgeRect.width() * 0.78};
-        auto shape = QPainterPath{};
-        shape.setFillRule(Qt::WindingFill);
-        shape.addRoundedRect(QRectF{body.left(), body.top() - 4, body.width() * 0.45, 10}, 2, 2);
-        shape.addRoundedRect(QRectF{body.left(), body.top(), body.width(), body.height() - 4}, 3, 3);
-        painter.fillPath(shape, back);
-        auto cover = QPainterPath{};
-        cover.addRoundedRect(body.adjusted(0, 5, 0, 0), 3, 3);
-        painter.fillPath(cover, front);
     }
 
     /** @brief Where the name of the folder is, with a little space around it. */
