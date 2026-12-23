@@ -21,7 +21,9 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
-#include "trashshortcut.h"
+#include "onlinefolderopener.h"
+#include "trashfolder.h"
+#include "trashquestion.h"
 #include "tray/traypanelcontroller.h"
 #include "theme.h"
 #include "filesystem.h"
@@ -376,7 +378,8 @@ bool Folder::canSync() const
         return false;
     }
 #endif
-    return !syncPaused() && accountState()->isConnected() && _syncResult.status() != SyncResult::SetupError;
+    return !syncPaused() && accountState()->isConnected() && _syncResult.status() != SyncResult::SetupError
+        && !(_onlineFolderOpener && _onlineFolderOpener->isBusy());
 }
 
 void Folder::setSyncPaused(bool paused)
@@ -619,6 +622,11 @@ void Folder::startVfs()
     connect(_vfs.data(), &Vfs::beginHydrating, this, &Folder::slotHydrationStarts);
     connect(_vfs.data(), &Vfs::doneHydrating, this, &Folder::slotHydrationDone);
     connect(_vfs.data(), &Vfs::failureHydrating, this, &Folder::slotHydrationFailed);
+    connect(_vfs.data(), &Vfs::folderPopulated, this, [this](const QString &relativePath) {
+        if (const auto trash = relativePath == QLatin1String(TrashFolder::folderName) ? trashFolder() : nullptr) {
+            trash->rememberFiles();
+        }
+    });
 
     connect(&_engine->syncFileStatusTracker(), &SyncFileStatusTracker::fileStatusChanged,
             _vfs.data(), &Vfs::fileStatusChanged);
@@ -765,8 +773,13 @@ void Folder::slotWatchedPathChanged(const QStringView &path, const ChangeReason 
         }
     }
     warnOnNewExcludedItem(record, relativePath);
+    noteRemovedFromTrashFolder(relativePath.toString(), record);
 
     Q_EMIT watchedFileChangedExternally(path.toString());
+
+    if (openOnlineFolderOf(relativePath.toString())) {
+        return;
+    }
 
     // Also schedule this folder for a sync, but only after some delay:
     // The sync will not upload files that were changed too recently.
@@ -1409,7 +1422,11 @@ void Folder::slotSyncFinished(bool success)
         if (_engine->lastLocalDiscoveryStyle() == LocalDiscoveryStyle::FilesystemOnly) {
             _timeSinceLastFullLocalDiscovery.start();
         }
-        createTrashShortcut();
+        prepareTrashFolder();
+        const auto trash = _isTrashFolderPrepared ? trashFolder() : nullptr;
+        if (trash && !_vfs->isFolderOnlyOnline(path() + QLatin1String(TrashFolder::folderName))) {
+            trash->rememberFiles();
+        }
     }
 
     Q_EMIT syncStateChange();
@@ -1613,18 +1630,71 @@ void Folder::postExistingFolderNowBigActivity(const QString &folderPath) const
     user->slotAddNotification(this, existingFolderNowBigActivity);
 }
 
-void Folder::createTrashShortcut()
+TrashFolder *Folder::trashFolder()
+{
+    if (!_trashFolder && remotePath() == QLatin1String("/")) {
+        _trashFolder = new TrashFolder(_accountState->account(), path(), remotePathTrailingSlash(), this);
+        connect(_trashFolder, &TrashFolder::confirmationNeeded, this, [this](const QStringList &names) {
+            TrashQuestion::ask(_trashFolder, names);
+        });
+        connect(_trashFolder, &TrashFolder::finished, this, [this](const TrashFolder::Action action, const bool success, const QString &message) {
+            TrashQuestion::showResult(action, success, message);
+            // Also when it failed: what the user deleted in the folder comes back.
+            FolderMan::instance()->scheduleFolderForImmediateSync(this);
+        });
+    }
+    return _trashFolder;
+}
+
+void Folder::prepareTrashFolder()
 {
 #ifdef Q_OS_WIN
-    if (_hasTrashShortcut || remotePath() != QLatin1String("/")) {
+    if (_isTrashFolderPrepared || remotePath() != QLatin1String("/")) {
         return;
     }
-    _hasTrashShortcut = TrashShortcut::write(path(), TrayPanelController::trashUrl(_accountState->account()->url()));
-    // Without this, Explorer shows it as waiting for the synchronization.
-    if (_hasTrashShortcut && _vfs && _vfs->mode() == Vfs::WindowsCfApi && !_vfs->setPinState(QLatin1String(trashShortcutFileName), PinState::Excluded)) {
-        qCWarning(lcFolder) << "Could not set the pin state of the shortcut to the deleted files";
+    TrashFolder::removeOldShortcut(path());
+    const auto name = QLatin1String(TrashFolder::folderName);
+    if (!QFileInfo(QString{path() + name}).isDir()) {
+        return;
+    }
+    _isTrashFolderPrepared = true;
+    // The deleted files are not worth space on the computer, also when everything else is kept there.
+    if (_vfs && _vfs->mode() == Vfs::WindowsCfApi && !_vfs->setPinState(name, PinState::OnlineOnly)) {
+        qCWarning(lcFolder) << "Could not set the pin state of the folder with the deleted files";
     }
 #endif
+}
+
+bool Folder::openOnlineFolderOf(const QString &relativePath)
+{
+    if (!_vfs || _vfs->mode() != Vfs::WindowsCfApi) {
+        return false;
+    }
+    auto onlineFolders = QStringList{};
+    for (auto end = relativePath.indexOf(QLatin1Char('/')); end > 0; end = relativePath.indexOf(QLatin1Char('/'), end + 1)) {
+        const auto folderPath = QString{path() + relativePath.left(end)};
+        if (_vfs->isFolderOnlyOnline(folderPath)) {
+            onlineFolders.append(folderPath);
+        }
+    }
+    if (onlineFolders.isEmpty()) {
+        return false;
+    }
+    if (!_onlineFolderOpener) {
+        _onlineFolderOpener = new OnlineFolderOpener(this);
+        connect(_onlineFolderOpener, &OnlineFolderOpener::finished, this, &Folder::scheduleThisFolderSoon);
+    }
+    _onlineFolderOpener->open(onlineFolders);
+    return true;
+}
+
+void Folder::noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record)
+{
+    const auto name = TrashFolder::fileName(relativePath);
+    const auto trash = name.isEmpty() ? nullptr : trashFolder();
+    if (trash && !record.isDirectory() && !FileSystem::fileExists(path() + relativePath)) {
+        trash->noteRemoved(name, record.isValid() ? record._inode : 0);
+    }
 }
 
 void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
@@ -1632,7 +1702,7 @@ void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
     auto changed = QStringList{};
     auto created = QStringList{};
     for (const auto &item : items) {
-        if (item->_type != ItemTypeVirtualDirectory || item->_direction != SyncFileItem::Down) {
+        if (item->_type != ItemTypeVirtualDirectory || item->_direction != SyncFileItem::Down || TrashFolder::contains(item->_file)) {
             continue;
         }
         if (item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {

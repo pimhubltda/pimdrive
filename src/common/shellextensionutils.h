@@ -21,6 +21,12 @@ namespace Protocol {
     static constexpr auto ThumbnailProviderRequestKey = "thumbnailProviderRequest";
     static constexpr auto ThumbnailProviderRequestFileSizeKey = "fileSize";
     static constexpr auto ThumnailProviderDataKey = "thumbnailData";
+    // PIMHub LTDA: from the context menu of the deleted files (explorerextension)
+    static constexpr auto TrashRequestKey = "trashRequest";
+    static constexpr auto TrashRequestActionKey = "action";
+    static constexpr auto TrashRequestActionRestore = "restore";
+    static constexpr auto TrashRequestActionDelete = "delete";
+    static constexpr auto TrashRequestPathsKey = "paths";
     static constexpr auto Version = "2.0";
 
     QByteArray createJsonMessage(const QVariantMap &message);

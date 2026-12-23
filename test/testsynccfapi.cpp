@@ -11,9 +11,11 @@
 
 #include "common/filesystembase.h"
 #include "common/vfs.h"
+#include "onlinefolderopener.h"
 #include "openfilemanager.h"
 #include "owncloudpropagator.h"
 #include "syncengine.h"
+#include "trashfolder.h"
 #include "vfs/cfapi/cfapiwrapper.h"
 
 #include <QtTest>
@@ -1753,20 +1755,83 @@ private Q_SLOTS:
         QCOMPARE(reader.readAllStandardOutput(), QByteArray(64, 'W'));
     }
 
-    void testTheTrashShortcutIsNotPending()
+    void testWhatIsDeletedFromTheTrashFolderComesBack()
     {
-        auto fakeFolder = FakeFolder{FileInfo{QString{}, {FileInfo{u"Ana"_s}}}};
+        auto fakeFolder = FakeFolder{FileInfo{}};
         const auto vfs = setupVfs(fakeFolder);
-        const auto name = u"Lixeira.url"_s;
-        fakeFolder.localModifier().insert(name);
-        QVERIFY(vfs->setPinState(name, PinState::Excluded));
+        fakeFolder.remoteModifier().mkdir(u"Lixeira"_s);
+        fakeFolder.remoteModifier().insert(u"Lixeira/1.txt"_s, 64);
+        fakeFolder.remoteModifier().insert(u"Lixeira/2.txt"_s, 64);
+        fakeFolder.remoteModifier().mkdir(u"Processos"_s);
+        fakeFolder.remoteModifier().insert(u"Processos/Autos.txt"_s, 64);
+        fakeFolder.remoteModifier().find(u"Lixeira"_s)->permissions = RemotePermissions::fromServerString(u"GCK"_s);
+        for (const auto &name : {u"Lixeira/1.txt"_s, u"Lixeira/2.txt"_s}) {
+            fakeFolder.remoteModifier().find(name)->permissions = RemotePermissions::fromServerString(u"GV"_s);
+        }
         QVERIFY(fakeFolder.syncOnce());
-        QVERIFY(!fakeFolder.currentRemoteState().find(name));
-        const auto attributes = GetFileAttributesW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(fakeFolder.localPath() + name).utf16()));
-        QVERIFY(attributes != INVALID_FILE_ATTRIBUTES);
-        // Both together mean excluded, and Explorer shows no arrows.
-        QVERIFY(attributes & FILE_ATTRIBUTE_PINNED);
-        QVERIFY(attributes & FILE_ATTRIBUTE_UNPINNED);
+        QVERIFY(vfs->setPinState(u"Lixeira"_s, PinState::OnlineOnly));
+
+        const auto run = [](const QString &command) {
+            auto shell = QProcess{};
+            shell.setProgram(u"cmd.exe"_s);
+            shell.setNativeArguments(u"/c "_s + command);
+            auto finished = QSignalSpy{&shell, &QProcess::finished};
+            shell.start();
+            return finished.wait(60000);
+        };
+        const auto native = [&fakeFolder](const QString &path) {
+            return u"\"%1\""_s.arg(QDir::toNativeSeparators(fakeFolder.localPath() + path));
+        };
+        auto trash = TrashFolder{fakeFolder.account(), fakeFolder.localPath(), u"/"_s};
+        trash.setDelay(50);
+        connect(vfs.data(), &Vfs::folderPopulated, &trash, [&trash](const QString &path) {
+            QCOMPARE(path, u"Lixeira"_s);
+            trash.rememberFiles();
+        });
+        // The user opens the folder, which was only online.
+        QVERIFY(run(u"dir "_s + native(u"Lixeira"_s)));
+        QVERIFY(QFile::exists(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+        QVERIFY(fakeFolder.syncOnce());
+
+        // The program recognizes the file by its file ID when it disappears (TrashFolder::noteRemoved).
+        auto record = SyncJournalFileRecord{};
+        QVERIFY(fakeFolder.syncJournal().getFileRecord(u"Lixeira/1.txt"_s, &record) && record.isValid());
+        auto inode = quint64{0};
+        QVERIFY(FileSystem::getInode(fakeFolder.localPath() + u"Lixeira/1.txt"_s, &inode));
+        QCOMPARE(record._inode, inode);
+
+        // Deleted in the folder: the server keeps it, and it comes back, still only online.
+        QVERIFY(run(u"del /f /a "_s + native(u"Lixeira/1.txt"_s)));
+        QVERIFY(!QFile::exists(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.currentRemoteState().find(u"Lixeira/1.txt"_s));
+        QVERIFY(QFile::exists(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+        QVERIFY(vfs->isDehydratedPlaceholder(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+
+        // Dragged out of the folder, to one that was never opened: the server moves it (Folder::openOnlineFolderOf).
+        const auto target = QString{fakeFolder.localPath() + u"Processos"_s};
+        QVERIFY(!vfs->isFolderOnlyOnline(fakeFolder.localPath() + u"Lixeira"_s));
+        QVERIFY(vfs->isFolderOnlyOnline(target));
+        QVERIFY(fakeFolder.syncJournal().getFileRecord(u"Lixeira/2.txt"_s, &record) && record.isValid());
+        disconnect(vfs.data(), &Vfs::folderPopulated, &trash, nullptr);
+        QVERIFY(run(u"move "_s + native(u"Lixeira/2.txt"_s) + u" "_s + native(u"Processos"_s)));
+        QVERIFY(vfs->isFolderOnlyOnline(target));
+        // The program does not ask whether to delete it for good.
+        auto asked = QSignalSpy{&trash, &TrashFolder::confirmationNeeded};
+        trash.noteRemoved(u"2.txt"_s, record._inode);
+        QVERIFY(!asked.wait(500));
+        auto opener = OnlineFolderOpener{};
+        auto opened = QSignalSpy{&opener, &OnlineFolderOpener::finished};
+        opener.open({target});
+        QVERIFY(opener.isBusy());
+        QVERIFY(opened.wait(60000));
+        QVERIFY(!opener.isBusy());
+        QVERIFY(!vfs->isFolderOnlyOnline(target));
+        QVERIFY(QFile::exists(target + u"/2.txt"_s));
+        QVERIFY(QFile::exists(target + u"/Autos.txt"_s));
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/2.txt"_s));
+        QVERIFY(!fakeFolder.currentRemoteState().find(u"Lixeira/2.txt"_s));
     }
 
     void testFolderReplacedByJunctionBeforePropagation()

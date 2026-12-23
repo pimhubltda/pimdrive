@@ -221,6 +221,9 @@ public:
      */
     [[nodiscard]] virtual bool isFolderInSync(const QString &folderPath) const { Q_UNUSED(folderPath) return true; }
 
+    /** PIMHub LTDA: whether the content of the folder is only online: no program has opened it on this computer yet. */
+    [[nodiscard]] virtual bool isFolderOnlyOnline(const QString &folderPath) const { Q_UNUSED(folderPath) return false; }
+
     /// Create a new dehydrated placeholder. Called from PropagateDownload.
     [[nodiscard]] virtual Result<void, QString> createPlaceholder(const SyncFileItem &item) = 0;
 
@@ -336,6 +339,9 @@ Q_SIGNALS:
 
     /// The vfs plugin detected that the meta data are out of sync and requests a sync with the server
     void needSync();
+
+    /// PIMHub LTDA: a program opened a folder whose content was only online, and its files are there now
+    void folderPopulated(const QString &relativePath);
 
 protected:
     /** Setup the plugin for the folder.

@@ -19,6 +19,7 @@
 #include "openfilemanager.h"
 #include "progressdispatcher.h"
 #include "theme.h"
+#include "trashfolder.h"
 #include "trayaccountmenupolicy.h"
 #include "traypanel.h"
 #include "usermodel.h"
@@ -122,6 +123,24 @@ std::optional<RecentFile::Kind> TrayPanelController::kindOf(const SyncFileItem &
     }
 }
 
+std::optional<std::pair<QString, RecentFile::Kind>> TrayPanelController::recentFileOf(const SyncFileItem &item)
+{
+    auto kind = kindOf(item);
+    if (!kind) {
+        return {};
+    }
+    const auto isMoved = item._instruction == CSYNC_INSTRUCTION_RENAME;
+    const auto wasDeleted = isMoved && TrashFolder::contains(item._originalFile);
+    if (TrashFolder::contains(item.destination())) {
+        // The file was deleted from its folder. What happens inside the folder with the deleted files is no news.
+        return isMoved && !wasDeleted ? std::make_optional(std::make_pair(item._originalFile, RecentFile::Kind::Deleted)) : std::nullopt;
+    }
+    if (wasDeleted) {
+        kind = RecentFile::Kind::Received;
+    }
+    return std::make_pair(item.destination(), *kind);
+}
+
 QUrl TrayPanelController::trashUrl(const QUrl &server)
 {
     return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
@@ -137,8 +156,8 @@ void TrayPanelController::recordItem(const QString &folderAlias, const SyncFileI
     if (item->_instruction == CSYNC_INSTRUCTION_REMOVE || item->_instruction == CSYNC_INSTRUCTION_RENAME) {
         s_recentFiles->remove(folder->path(), item->_originalFile);
     }
-    if (const auto kind = kindOf(*item)) {
-        s_recentFiles->add({folder->path(), item->destination(), *kind, QDateTime::currentDateTime()});
+    if (const auto file = recentFileOf(*item)) {
+        s_recentFiles->add({folder->path(), file->first, file->second, QDateTime::currentDateTime()});
     }
 }
 
@@ -151,6 +170,9 @@ void TrayPanelController::fillFromJournals()
         auto onlineFolders = QStringList{};
         auto known = QList<RecentFile>{};
         const auto collected = folder->journalDb()->getFilesBelowPath({}, [&](const SyncJournalFileRecord &record) {
+            if (TrashFolder::contains(QString::fromUtf8(record._path))) {
+                return;
+            }
             if (record.isValid() && record._type == ItemTypeVirtualDirectory) {
                 onlineFolders.append(QString::fromUtf8(record._path) + QLatin1Char('/'));
             } else if (record.isValid() && !record.isDirectory()) {

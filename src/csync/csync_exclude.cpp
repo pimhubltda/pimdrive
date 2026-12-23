@@ -203,7 +203,7 @@ static CSYNC_EXCLUDE_TYPE _csync_excluded_common(const QString &path, bool exclu
         return CSYNC_FILE_SILENTLY_EXCLUDED;
     }
 
-    /* The shortcut that the client itself creates. A file with this name inside a folder belongs to the user. */
+    /* The shortcut that the version 1.0.19 created. A file with this name inside a folder belongs to the user. */
     if (path.compare(QLatin1String(OCC::trashShortcutFileName), Qt::CaseInsensitive) == 0) {
         return CSYNC_FILE_SILENTLY_EXCLUDED;
     }

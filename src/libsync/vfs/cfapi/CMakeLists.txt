@@ -14,6 +14,8 @@ if (WIN32)
     nextcloud_add_windows_version_resource(nextcloudsync_vfs_cfapi)
 
 	add_subdirectory(shellext)
+    # PIMHub LTDA: o que o Explorador carrega dentro dele (so a API do Windows, sem o Qt)
+    add_subdirectory(explorerext)
 
     target_link_libraries(nextcloudsync_vfs_cfapi PRIVATE
         Nextcloud::sync

@@ -56,6 +56,7 @@ private:
 
     void parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message);
     void parseThumbnailRequest(QLocalSocket *socket, const QVariantMap &message);
+    void processTrashRequest(const QVariantMap &message);
 
 private Q_SLOTS:
     void slotNewConnection();

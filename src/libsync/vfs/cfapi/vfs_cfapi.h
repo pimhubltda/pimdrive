@@ -40,6 +40,7 @@ public:
 
     [[nodiscard]] bool isPlaceHolderInSync(const QString &filePath) const override;
     [[nodiscard]] bool isFolderInSync(const QString &folderPath) const override;
+    [[nodiscard]] bool isFolderOnlyOnline(const QString &folderPath) const override;
 
     Result<void, QString> createPlaceholder(const SyncFileItem &item) override;
     Result<void, QString> createPlaceholders(const QList<SyncFileItemPtr> &items) override;

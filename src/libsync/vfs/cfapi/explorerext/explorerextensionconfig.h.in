@@ -1,0 +1,14 @@
+/*
+ * SPDX-FileCopyrightText: 2026 PIMHub LTDA
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#pragma once
+
+#define EXPLORER_EXTENSION_RESTORE_CLASS_ID L"@EXPLORER_EXTENSION_RESTORE_CLASS_ID@"
+#define EXPLORER_EXTENSION_DELETE_CLASS_ID L"@EXPLORER_EXTENSION_DELETE_CLASS_ID@"
+#define EXPLORER_EXTENSION_DROP_CLASS_ID L"@EXPLORER_EXTENSION_DROP_CLASS_ID@"
+
+// The server of ShellExtensionsServer (VfsShellExtensions::serverNameForApplicationNameDefault()).
+#define EXPLORER_EXTENSION_PIPE L"\\\\.\\pipe\\@APPLICATION_NAME@:VfsShellExtensionsServer"
+#define EXPLORER_EXTENSION_APPLICATION_NAME L"@APPLICATION_NAME@"

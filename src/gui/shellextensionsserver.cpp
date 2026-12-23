@@ -10,6 +10,8 @@
 #include <libsync/vfs/cfapi/shellext/configvfscfapishellext.h>
 #include "folder.h"
 #include "folderman.h"
+#include "trashfolder.h"
+#include "trashquestion.h"
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,6 +20,7 @@
 
 namespace {
 constexpr auto isSharedInvalidationInterval = 2 * 60 * 1000; // 2 minutes, so we don't make fetch sharees requests too often
+constexpr auto maximumMessageSize = 16 * 1024 * 1024;
 }
 
 namespace OCC {
@@ -270,7 +273,12 @@ void ShellExtensionsServer::slotNewConnection()
     }
 
     socket->waitForReadyRead();
-    const auto message = QJsonDocument::fromJson(socket->readAll()).toVariant().toMap();
+    auto data = socket->readAll();
+    // The paths of many files do not arrive at once.
+    while (!data.isEmpty() && !data.trimmed().endsWith('}') && data.size() < maximumMessageSize && socket->waitForReadyRead(1000)) {
+        data += socket->readAll();
+    }
+    const auto message = QJsonDocument::fromJson(data).toVariant().toMap();
 
     if (!VfsShellExtensions::Protocol::validateProtocolVersion(message)) {
         sendEmptyDataAndCloseSession(socket);
@@ -283,10 +291,43 @@ void ShellExtensionsServer::slotNewConnection()
     } else if (message.contains(VfsShellExtensions::Protocol::CustomStateProviderRequestKey)) {
         parseCustomStateRequest(socket, message);
         return;
+    } else if (message.contains(VfsShellExtensions::Protocol::TrashRequestKey)) {
+        // Explorer does not wait for the result.
+        sendEmptyDataAndCloseSession(socket);
+        processTrashRequest(message.value(VfsShellExtensions::Protocol::TrashRequestKey).toMap());
+        return;
     }
     qCWarning(lcShellExtServer) << "Invalid message received from shell extension: " << message;
     sendEmptyDataAndCloseSession(socket);
     return;
+}
+
+void ShellExtensionsServer::processTrashRequest(const QVariantMap &message)
+{
+    const auto paths = message.value(VfsShellExtensions::Protocol::TrashRequestPathsKey).toStringList();
+    const auto action = message.value(VfsShellExtensions::Protocol::TrashRequestActionKey).toString();
+    const auto folders = FolderMan::instance()->map();
+    for (const auto folder : folders) {
+        auto names = QStringList{};
+        for (const auto &path : paths) {
+            const auto localPath = QDir::fromNativeSeparators(path);
+            if (!localPath.startsWith(folder->path(), Qt::CaseInsensitive)) {
+                continue;
+            }
+            if (const auto name = TrashFolder::fileName(localPath.mid(folder->path().size())); !name.isEmpty()) {
+                names.append(name);
+            }
+        }
+        const auto trash = names.isEmpty() ? nullptr : folder->trashFolder();
+        if (!trash) {
+            continue;
+        }
+        if (action == QLatin1String(VfsShellExtensions::Protocol::TrashRequestActionRestore)) {
+            trash->restore(names);
+        } else if (action == QLatin1String(VfsShellExtensions::Protocol::TrashRequestActionDelete)) {
+            TrashQuestion::ask(trash, names);
+        }
+    }
 }
 
 void ShellExtensionsServer::parseCustomStateRequest(QLocalSocket *socket, const QVariantMap &message)

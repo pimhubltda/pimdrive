@@ -215,6 +215,19 @@ bool VfsCfApi::isFolderInSync(const QString &folderPath) const
     return info && info->InSyncState == CF_IN_SYNC_STATE_IN_SYNC;
 }
 
+bool VfsCfApi::isFolderOnlyOnline(const QString &folderPath) const
+{
+    const auto path = FileSystem::longWinPath(QDir::toNativeSeparators(folderPath));
+    auto data = WIN32_FIND_DATAW{};
+    const auto handle = FindFirstFileW(reinterpret_cast<const wchar_t *>(path.utf16()), &data);
+    if (handle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    FindClose(handle);
+    const auto state = CfGetPlaceholderStateFromAttributeTag(data.dwFileAttributes, data.dwReserved0);
+    return (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 && state != CF_PLACEHOLDER_STATE_INVALID && (state & CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK) != 0;
+}
+
 Result<void, QString> VfsCfApi::createPlaceholder(const SyncFileItem &item)
 {
     Q_ASSERT(params().filesystemPath.endsWith('/'));
@@ -575,6 +588,8 @@ int VfsCfApi::finalizeHydrationJob(const QString &requestId)
 int VfsCfApi::finalizeNewPlaceholders(const QList<PlaceholderCreateInfo> &newEntries, const QString &pathString)
 {
     const auto &journal = params().journal;
+
+    Q_EMIT folderPopulated(pathString);
 
     for (const auto &entryInfo : newEntries) {
         if (entryInfo.creationStatus == VirtualItemCreationStatus::Error || entryInfo.creationStatus == VirtualItemCreationStatus::Unknown) {

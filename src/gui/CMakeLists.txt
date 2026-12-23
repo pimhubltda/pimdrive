@@ -462,8 +462,12 @@ IF( NOT APPLE )
         tray/recentfiles.cpp
         tray/onlinefoldernews.h
         tray/onlinefoldernews.cpp
-        trashshortcut.h
-        trashshortcut.cpp
+        onlinefolderopener.h
+        onlinefolderopener.cpp
+        trashfolder.h
+        trashfolder.cpp
+        trashquestion.h
+        trashquestion.cpp
         tray/traypanel.h
         tray/traypanel.cpp
         tray/traypanelcontroller.h
