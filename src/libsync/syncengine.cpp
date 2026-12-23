@@ -74,7 +74,7 @@ bool SyncEngine::s_anySyncRunning = false;
 static const std::chrono::milliseconds s_touchedFilesMaxAgeMs(3 * 1000);
 
 // doc in header
-std::chrono::milliseconds SyncEngine::minimumFileAgeForUpload(2000);
+std::chrono::milliseconds SyncEngine::minimumFileAgeForUpload(1000);
 
 SyncEngine::SyncEngine(AccountPtr account,
                        const QString &localPath,

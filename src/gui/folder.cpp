@@ -18,6 +18,7 @@
 #include "common/syncjournalfilerecord.h"
 #include "syncresult.h"
 #include "clientproxy.h"
+#include "syncdelay.h"
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
@@ -129,9 +130,7 @@ Folder::Folder(const FolderDefinition &definition,
     connect(_engine.data(), &SyncEngine::addErrorToGui, this, &Folder::slotAddErrorToGui);
 
     _scheduleSelfTimer.setSingleShot(true);
-    _scheduleSelfTimer.setInterval(SyncEngine::minimumFileAgeForUpload);
-    connect(&_scheduleSelfTimer, &QTimer::timeout,
-        this, &Folder::slotScheduleThisFolder);
+    connect(&_scheduleSelfTimer, &QTimer::timeout, this, &Folder::slotSelfTimer);
 
     connect(ProgressDispatcher::instance(), &ProgressDispatcher::folderConflicts,
         this, &Folder::slotFolderConflicts);
@@ -783,7 +782,11 @@ void Folder::slotWatchedPathChanged(const QStringView &path, const ChangeReason 
 
     // Also schedule this folder for a sync, but only after some delay:
     // The sync will not upload files that were changed too recently.
-    scheduleThisFolderSoon();
+    if (record.isValid() && !QFileInfo::exists(path.toString())) {
+        scheduleThisFolderAfterRemoval();
+    } else {
+        scheduleThisFolderSoon();
+    }
 }
 
 void Folder::slotFilesLockReleased(const QSet<QString> &files)
@@ -1457,6 +1460,10 @@ void Folder::slotSyncFinished(bool success)
         // changing, so wait at least a small amount of time before syncing
         // the folder again.
         scheduleThisFolderSoon();
+    } else if (!syncError && _engine->isSecondLookNeeded()) {
+        // PIMHub LTDA: FolderMan would only look again after 10 seconds, and a deleted file would take that long to
+        // reach the server and the trash folder.
+        QTimer::singleShot(SyncDelay::beforeSecondLook, this, &Folder::slotScheduleThisFolder);
     }
 }
 
@@ -1861,8 +1868,35 @@ void Folder::slotCapabilitiesChanged()
 
 void Folder::scheduleThisFolderSoon()
 {
-    // always restart self-scheduling timer, there might still be file changes incoming
-    _scheduleSelfTimer.start();
+    startSelfTimer(false);
+}
+
+void Folder::scheduleThisFolderAfterRemoval()
+{
+    startSelfTimer(true);
+}
+
+void Folder::startSelfTimer(const bool wasRemoved)
+{
+    // Restart the self-scheduling timer, there might still be file changes incoming.
+    const auto pending = std::chrono::milliseconds{_scheduleSelfTimer.isActive() ? _scheduleSelfTimer.remainingTime() : -1};
+    if (pending.count() < 0) {
+        _timeSinceFirstChange.start();
+    }
+    if (!wasRemoved) {
+        _lastWrittenIsReady.setRemainingTime(SyncDelay::afterWritten);
+    }
+    _scheduleSelfTimer.start(SyncDelay::next(wasRemoved, pending, std::chrono::milliseconds{_timeSinceFirstChange.elapsed()}));
+}
+
+void Folder::slotSelfTimer()
+{
+    slotScheduleThisFolder();
+    if (!_lastWrittenIsReady.hasExpired()) {
+        // The group took too long to wait for its last file: that one goes in the next synchronization.
+        _timeSinceFirstChange.start();
+        _scheduleSelfTimer.start(std::chrono::milliseconds{_lastWrittenIsReady.remainingTime()});
+    }
 }
 
 void Folder::acceptInvalidFileName(const QString &filePath)

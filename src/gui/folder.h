@@ -14,6 +14,8 @@
 #include "syncoptions.h"
 
 #include <QByteArray>
+#include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -285,9 +287,12 @@ public:
       * modified too recently, and this delay ensures the modification is
       * far enough in the past.
       *
-      * The delay resets with subsequent calls.
+      * The delay resets with subsequent calls, up to SyncDelay::longestWait.
       */
     void scheduleThisFolderSoon();
+
+    /** The same for a file that is gone: nothing is uploaded, so the delay is shorter. */
+    void scheduleThisFolderAfterRemoval();
 
     void acceptInvalidFileName(const QString &filePath);
 
@@ -516,6 +521,9 @@ private Q_SLOTS:
      * @return Whether the folder is being opened.
      */
     bool openOnlineFolderOf(const QString &relativePath);
+    void startSelfTimer(bool wasRemoved);
+    void slotSelfTimer();
+
     void noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record);
 
     /** Adds this folder to the list of scheduled folders in the
@@ -622,6 +630,10 @@ private:
     QScopedPointer<SyncRunFileLog> _fileLog;
 
     QTimer _scheduleSelfTimer;
+    /// Since the first of the changes that _scheduleSelfTimer is waiting with.
+    QElapsedTimer _timeSinceFirstChange;
+    /// When the last of the written files is old enough to be uploaded.
+    QDeadlineTimer _lastWrittenIsReady;
 
     /**
      * When the same local path is synced to multiple accounts, only one

@@ -7,6 +7,7 @@
 #include "folderman.h"
 #include "configfile.h"
 #include "folder.h"
+#include "syncdelay.h"
 #include "syncresult.h"
 #include "theme.h"
 #include "socketapi/socketapi.h"
@@ -1030,12 +1031,7 @@ void FolderMan::startScheduledSyncSoon()
     if (Folder *lastFolder = _lastSyncFolder) {
         msSinceLastSync = lastFolder->msecSinceLastSync().count();
 
-        //  1s   -> 1.5s pause
-        // 10s   -> 5s pause
-        //  1min -> 12s pause
-        //  1h   -> 90s pause
-        qint64 pause = qSqrt(lastFolder->msecLastSyncDuration().count()) / 20.0 * 1000.0;
-        msDelay = qMax(msDelay, pause);
+        msDelay = qMax(msDelay, static_cast<qint64>(SyncDelay::pauseAfter(lastFolder->msecLastSyncDuration()).count()));
     }
 
     // Delays beyond one minute seem too big, particularly since there

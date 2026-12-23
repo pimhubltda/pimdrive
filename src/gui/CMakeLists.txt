@@ -162,6 +162,7 @@ set(client_SRCS
     sslbutton.cpp
     sslerrordialog.h
     sslerrordialog.cpp
+    syncdelay.h
     syncrunfilelog.h
     syncrunfilelog.cpp
     systray.h

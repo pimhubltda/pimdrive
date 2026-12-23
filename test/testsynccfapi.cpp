@@ -151,7 +151,9 @@ private:
         // With the files on demand of Windows, the first synchronization after a removal only makes sure that nothing moved.
         QVERIFY(!fakeFolder.syncOnce());
         QCOMPARE(questions, 0);
+        QVERIFY(fakeFolder.syncEngine().isSecondLookNeeded());
         QVERIFY(!fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.syncEngine().isSecondLookNeeded());
         QCOMPARE(questions, 1);
         QVERIFY(fakeFolder.syncOnce());
         QCOMPARE(questions, 1);

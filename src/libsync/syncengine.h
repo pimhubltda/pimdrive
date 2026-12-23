@@ -80,6 +80,9 @@ public:
     /* Returns whether another sync is needed to complete the sync */
     [[nodiscard]] AnotherSyncNeeded isAnotherSyncNeeded() const { return _anotherSyncNeeded; }
 
+    /* Returns whether the sync stopped before the deletions, to look at the files once more (shouldRestartSync) */
+    [[nodiscard]] bool isSecondLookNeeded() const { return _restartedSyncAfterDiscovery && _anotherSyncNeeded == DelayedFollowUp; }
+
     [[nodiscard]] bool wasFileTouched(const QString &fn) const;
 
     [[nodiscard]] AccountPtr account() const { return _account; };

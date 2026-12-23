@@ -17,6 +17,7 @@
 #include "QtTest/qtestcase.h"
 #include "common/utility.h"
 #include "folderman.h"
+#include "syncdelay.h"
 #include "account.h"
 #include "accountstate.h"
 #include <accountmanager.h>
@@ -537,6 +538,91 @@ private Q_SLOTS:
             QString(dirPath + "/ownCloud3"));
         QCOMPARE(folderman->findGoodPathForNewSyncFolder(dirPath + "/ownCloud2", url, FolderMan::GoodPathStrategy::AllowOnlyNewPath),
             QString(dirPath + "/ownCloud22"));
+    }
+
+    void testDelayBeforeASync()
+    {
+        using std::chrono::milliseconds;
+        constexpr auto none = milliseconds{-1};
+        // A written file waits until it is old enough for the upload; a deleted one has nothing to wait for.
+        QVERIFY(SyncDelay::afterWritten > milliseconds{1000});
+        QCOMPARE(SyncDelay::next(false, none, milliseconds{0}), SyncDelay::afterWritten);
+        QCOMPARE(SyncDelay::next(true, none, milliseconds{0}), SyncDelay::afterRemoved);
+        // The files of a group are synchronized together, and a long group does not wait for its last file.
+        QCOMPARE(SyncDelay::next(false, milliseconds{400}, milliseconds{700}), SyncDelay::afterWritten);
+        QCOMPARE(SyncDelay::next(false, milliseconds{400}, milliseconds{2800}), milliseconds{200});
+        QCOMPARE(SyncDelay::next(false, milliseconds{1}, milliseconds{9000}), milliseconds{0});
+        QCOMPARE(SyncDelay::next(true, milliseconds{900}, milliseconds{200}), milliseconds{900});
+        QCOMPARE(SyncDelay::next(true, milliseconds{100}, milliseconds{9000}), SyncDelay::afterRemoved);
+        // Only the long synchronizations are followed by a pause.
+        QCOMPARE(SyncDelay::pauseAfter(milliseconds{400}), milliseconds{0});
+        QCOMPARE(SyncDelay::pauseAfter(milliseconds{10000}), milliseconds{5000});
+    }
+
+    void testLocalChangesAreScheduledSoon()
+    {
+        FolderMan::resetInstance();
+        _fm = FolderMan::instance();
+        auto tempDir = QTemporaryDir{};
+        ConfigFile::setConfDir(tempDir.path());
+        auto dir = QDir{tempDir.path()};
+        QVERIFY(dir.mkpath(u"files"_s));
+
+        auto account = Account::create();
+        account->setCredentials(new FakeCredentials{new FakeQNAM({})});
+        account->setUrl(QUrl{"http://nextcloud.test"});
+        auto definition = FolderDefinition{};
+        definition.alias = u"0"_s;
+        definition.localPath = dir.canonicalPath() + u"/files"_s;
+        definition.targetPath = u"/"_s;
+        const auto folder = _fm->addFolder(new FakeAccountState(account), definition);
+        QVERIFY(folder);
+        _fm->setSyncEnabled(false);
+        // What the folder still had to do since it was created.
+        QTest::qWait(1500);
+        _fm->_scheduledFolders.clear();
+
+        const auto path = QString{folder->path() + u"a.txt"_s};
+        const auto write = [&path] {
+            auto file = QFile{path};
+            return file.open(QIODevice::WriteOnly) && file.write("text") == 4;
+        };
+        auto time = QElapsedTimer{};
+        time.start();
+        QVERIFY(write());
+        folder->slotWatchedPathChanged(path, Folder::ChangeReason::Other);
+        QTRY_VERIFY_WITH_TIMEOUT(!_fm->_scheduledFolders.isEmpty(), 3000);
+        QVERIFY2(time.elapsed() >= 1000, qPrintable(QString::number(time.elapsed())));
+
+        auto record = SyncJournalFileRecord{};
+        record._path = "a.txt"_ba;
+        record._type = ItemTypeFile;
+        record._etag = "etag"_ba;
+        record._fileId = "00000011"_ba;
+        record._fileSize = 4;
+        record._modtime = QDateTime::currentSecsSinceEpoch();
+        QVERIFY(folder->journalDb()->setFileRecord(record));
+        QTest::qWait(1500);
+        _fm->_scheduledFolders.clear();
+
+        time.start();
+        QVERIFY(QFile::remove(path));
+        folder->slotWatchedPathChanged(path, Folder::ChangeReason::Other);
+        QTRY_VERIFY_WITH_TIMEOUT(!_fm->_scheduledFolders.isEmpty(), 3000);
+        QVERIFY2(time.elapsed() < 1000, qPrintable(QString::number(time.elapsed())));
+
+        // Files that keep being written do not hold the others back, and the last one is not forgotten.
+        QTest::qWait(1500);
+        _fm->_scheduledFolders.clear();
+        time.start();
+        while (_fm->_scheduledFolders.isEmpty() && time.elapsed() < 6000) {
+            folder->slotWatchedPathChanged(QString{path + u"2"_s}, Folder::ChangeReason::Other);
+            QTest::qWait(200);
+        }
+        QVERIFY2(time.elapsed() >= 2500 && time.elapsed() < 5000, qPrintable(QString::number(time.elapsed())));
+        _fm->_scheduledFolders.clear();
+        QTRY_VERIFY_WITH_TIMEOUT(!_fm->_scheduledFolders.isEmpty(), 2000);
+        _fm->setSyncEnabled(true);
     }
 
     void testProcessingFileIdsPushNotification()
