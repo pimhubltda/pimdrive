@@ -73,7 +73,7 @@ class RecentFiles : public QObject
 
 public:
     /** @brief More than the panel shows, so that it stays filled when files are deleted. */
-    static constexpr auto maximumStoredFiles = 30;
+    static constexpr auto maximumStoredFiles = 80;
 
     /** @param storagePath The JSON file that keeps the list, or an empty string to keep it in memory only. */
     explicit RecentFiles(const QString &storagePath, QObject *parent = nullptr);

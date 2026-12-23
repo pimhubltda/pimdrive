@@ -29,7 +29,7 @@ namespace
 constexpr auto defaultDelay = 3000ms;
 constexpr auto maximumRequests = 40;
 constexpr auto maximumDepth = 2;
-constexpr auto maximumFilesOfFolder = 10;
+constexpr auto maximumFilesOfFolder = 30;
 
 }
 

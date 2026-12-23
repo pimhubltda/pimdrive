@@ -148,14 +148,25 @@ void TrayPanelController::fillFromJournals()
     const auto folders = FolderMan::instance()->map();
     for (const auto folder : folders) {
         const auto root = folder->path();
-        const auto collected = folder->journalDb()->getFilesBelowPath({}, [&files, &root](const SyncJournalFileRecord &record) {
-            if (record.isValid() && !record.isDirectory()) {
-                files.append({root, QString::fromUtf8(record._path), RecentFile::Kind::Updated, record.modDateTime()});
+        auto onlineFolders = QStringList{};
+        auto known = QList<RecentFile>{};
+        const auto collected = folder->journalDb()->getFilesBelowPath({}, [&](const SyncJournalFileRecord &record) {
+            if (record.isValid() && record._type == ItemTypeVirtualDirectory) {
+                onlineFolders.append(QString::fromUtf8(record._path) + QLatin1Char('/'));
+            } else if (record.isValid() && !record.isDirectory()) {
+                known.append({root, QString::fromUtf8(record._path), RecentFile::Kind::Updated, record.modDateTime()});
             }
         });
         if (!collected) {
             return;
         }
+        // Whether a file of such a folder exists must not be asked from here, see RecentFile::isInOnlineFolder.
+        known.removeIf([&onlineFolders](const RecentFile &file) {
+            return std::any_of(onlineFolders.cbegin(), onlineFolders.cend(), [&file](const QString &onlineFolder) {
+                return file.relativePath.startsWith(onlineFolder);
+            });
+        });
+        files.append(known);
     }
 
     const auto kept = std::min(files.size(), qsizetype{RecentFiles::maximumStoredFiles});

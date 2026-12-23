@@ -17,6 +17,9 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -46,6 +49,10 @@ constexpr auto badgeHeight = 44;
 constexpr auto badgeLabelHeight = 17;
 constexpr auto fileRowHeight = 76;
 constexpr auto fileRowPadding = 11;
+// Half a row shows that the list goes on.
+constexpr auto listHeight = 6 * fileRowHeight + fileRowHeight / 2;
+constexpr auto smallestListHeight = 2 * fileRowHeight + fileRowHeight / 2;
+constexpr auto screenMargin = 24;
 constexpr auto fileNameHeight = 20;
 constexpr auto fileDetailHeight = 17;
 constexpr auto badgeSpacing = 14;
@@ -409,8 +416,8 @@ private:
 class TrayPanel::FileRow : public QAbstractButton
 {
 public:
-    explicit FileRow(TrayPanel *panel)
-        : QAbstractButton(panel)
+    FileRow(TrayPanel *panel, QWidget *parent)
+        : QAbstractButton(parent)
         , _panel(panel)
     {
         setFixedHeight(fileRowHeight);
@@ -586,11 +593,27 @@ TrayPanel::TrayPanel(const QString &title, const QIcon &logo, QWidget *parent)
     connect(_alert, &QAbstractButton::clicked, this, &TrayPanel::openAlertRequested);
     card->addWidget(_alert);
 
+    _list = new QScrollArea(this);
+    _list->setFrameShape(QFrame::NoFrame);
+    _list->setWidgetResizable(true);
+    _list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    _list->setFocusPolicy(Qt::NoFocus);
+    _list->verticalScrollBar()->setSingleStep(fileRowHeight / 2);
+    const auto files = new QWidget;
+    const auto rows = new QVBoxLayout(files);
+    rows->setContentsMargins({});
+    rows->setSpacing(0);
     for (auto i = 0; i < maximumFiles; ++i) {
-        const auto row = new FileRow(this);
+        const auto row = new FileRow(this, files);
         _rows.append(row);
-        card->addWidget(row);
+        rows->addWidget(row);
     }
+    rows->addStretch();
+    _list->setWidget(files);
+    // The card is painted by the panel, and the bar follows its colors.
+    _list->viewport()->setAutoFillBackground(false);
+    files->setAutoFillBackground(false);
+    card->addWidget(_list);
     _noFiles = new TextLine(statusFontSize, QFont::Normal, fileRowHeight, this);
     _noFiles->setAlignment(Qt::AlignCenter);
     _noFiles->setText(QStringLiteral("Os últimos arquivos sincronizados aparecem aqui."));
@@ -673,10 +696,25 @@ void TrayPanel::setFiles(const QList<RecentFile> &files)
         row->setVisible(hasFile);
     }
     _noFiles->setVisible(files.isEmpty());
+    _list->setVisible(!files.isEmpty());
+
+    const auto &colors = colorsFor(this);
+    _list->verticalScrollBar()->setStyleSheet(QStringLiteral("QScrollBar:vertical { background: transparent; width: 10px; margin: 2px 2px 2px 0; }"
+                                                             "QScrollBar::handle:vertical { background: %1; border-radius: 4px; min-height: 32px; }"
+                                                             "QScrollBar::handle:vertical:hover { background: %2; }"
+                                                             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+                                                             "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }")
+                                                  .arg(colors.border.name(), colors.secondary.name()));
 }
 
 void TrayPanel::fitContents()
 {
+    const auto shownFiles = static_cast<int>(std::count_if(_rows.cbegin(), _rows.cend(), [](const FileRow *row) { return !row->isHidden(); }));
+    _list->setFixedHeight(0);
+    layout()->activate();
+    const auto otherHeight = layout()->totalSizeHint().height();
+    const auto available = screen()->availableGeometry().height() - screenMargin - otherHeight;
+    _list->setFixedHeight(qMin(shownFiles * fileRowHeight, qBound(smallestListHeight, available, listHeight)));
     layout()->activate();
     setFixedSize(cardWidth + 2 * shadowWidth, layout()->totalSizeHint().height());
 }

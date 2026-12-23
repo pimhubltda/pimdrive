@@ -13,6 +13,8 @@
 #include <QString>
 #include <QWidget>
 
+class QScrollArea;
+
 namespace OCC
 {
 
@@ -55,7 +57,7 @@ class TrayPanel : public QWidget
 
 public:
     /** @brief How many files fit in the panel. */
-    static constexpr auto maximumFiles = 5;
+    static constexpr auto maximumFiles = 50;
 
     explicit TrayPanel(const QString &title, const QIcon &logo, QWidget *parent = nullptr);
 
@@ -96,6 +98,7 @@ private:
     ActionButton *_alert = nullptr;
     ActionButton *_openFolder = nullptr;
     ActionButton *_syncControl = nullptr;
+    QScrollArea *_list = nullptr;
     QList<FileRow *> _rows;
     TrayPanelState::SyncControl _syncControlAction = TrayPanelState::SyncControl::Unavailable;
     QElapsedTimer _shown;

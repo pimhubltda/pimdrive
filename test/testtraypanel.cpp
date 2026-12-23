@@ -10,6 +10,8 @@
 #include "tray/traypanel.h"
 
 #include <QAbstractButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -68,8 +70,19 @@ private Q_SLOTS:
         QVERIFY(!button(QStringLiteral("%1.pdf").arg(TrayPanel::maximumFiles)));
         const auto fullSize = _panel->size();
 
+        // The list scrolls instead of growing.
+        const auto list = _panel->findChild<QScrollArea *>();
+        QVERIFY(list);
+        QVERIFY(list->verticalScrollBar()->maximum() > 0);
+        _panel->setState(stateWithFiles(TrayPanel::maximumFiles / 2));
+        QCOMPARE(_panel->size(), fullSize);
+        list->verticalScrollBar()->setValue(100);
+        _panel->setState(stateWithFiles(TrayPanel::maximumFiles / 2));
+        QCOMPARE(list->verticalScrollBar()->value(), 100);
+
         _panel->setState(stateWithFiles(1));
         QVERIFY(!button(QStringLiteral("1.pdf")));
+        QCOMPARE(list->verticalScrollBar()->maximum(), 0);
         QCOMPARE(_panel->width(), fullSize.width());
         QVERIFY(_panel->height() < fullSize.height());
     }
