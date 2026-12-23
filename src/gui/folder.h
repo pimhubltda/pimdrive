@@ -15,6 +15,7 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QUuid>
 #include <QSet>
@@ -34,6 +35,7 @@ class AccountState;
 class SyncRunFileLog;
 class FolderWatcher;
 class LocalDiscoveryTracker;
+class TrashFolder;
 
 #ifdef Q_OS_MACOS
 namespace Utility {
@@ -246,6 +248,9 @@ public:
     // Used by the Socket API
     [[nodiscard]] SyncJournalDb *journalDb() const { return &_journal; }
     [[nodiscard]] SyncEngine &syncEngine() const { return *_engine; }
+
+    /** @brief Restores and deletes for good the files in "Lixeira". Null when the folder shows only a part of the server. */
+    [[nodiscard]] TrashFolder *trashFolder();
     [[nodiscard]] Vfs &vfs() const { return *_vfs; }
 
     [[nodiscard]] RequestEtagJob *etagJob() const { return _requestEtagJob; }
@@ -501,7 +506,9 @@ private Q_SLOTS:
 
     void slotAnnounceOnlineFolders(const OCC::SyncFileItemVector &items);
 
-    void createTrashShortcut();
+    /** @brief Removes the shortcut of the version 1.0.19 and keeps the folder with the deleted files only online. */
+    void prepareTrashFolder();
+    void noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record);
 
     /** Adds this folder to the list of scheduled folders in the
      *  FolderMan.
@@ -641,8 +648,9 @@ private:
 
     bool _silenceErrorsUntilNextSync = false;
 
-    /// PIMHub LTDA: whether this run of the client already made sure that the shortcut to the deleted files is there
-    bool _hasTrashShortcut = false;
+    /// PIMHub LTDA: whether this run of the client already keeps the folder with the deleted files only online
+    bool _isTrashFolderPrepared = false;
+    QPointer<TrashFolder> _trashFolder;
 
 #ifdef Q_OS_MACOS
     /** Whether this folder needs the user to re-approve access for macOS sandbox.

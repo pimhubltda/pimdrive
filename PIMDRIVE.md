@@ -40,9 +40,18 @@ produto da Nextcloud GmbH.
   O painel pergunta ao Hub quais arquivos chegaram (`src/gui/tray/onlinefoldernews.*`: um PROPFIND da pasta que mudou,
   uns segundos depois da última mudança, com o `nc:upload_time`, do Hub v1134 em diante). O programa nunca consulta esses
   arquivos no disco (`RecentFile::isInOnlineFolder`): o Windows ficaria esperando por ele mesmo.
-- **A Lixeira no Explorador** (23/12/2026): o atalho `Lixeira.url`, ao lado de Processos, abre a Lixeira do Hub
-  (`src/gui/trashshortcut.*`; conferido na 1ª sincronização depois de abrir). É um atalho, e não uma pasta: o que se
-  apaga ou se move numa pasta do Explorador vale para o Hub. Ele fica fora da sincronização (`csync_exclude.cpp`).
+- **A Lixeira no Explorador** (23/12/2026: "a lixeira deve ser acessada pelo explorador e ser capaz de fazer a
+  restauração e exclusão"; no lugar do atalho da 1.0.19, que sai sozinho): a pasta `Lixeira` do Hub (v1137 em diante),
+  sempre só na nuvem. A sincronização nunca apaga nada dela: o Hub recusa, e o que some da pasta volta. Só um pedido da
+  pessoa, com a confirmação, apaga de vez (`src/gui/trashfolder.*`; a pergunta fica em `trashquestion.*`): o botão direito
+  (Restaurar e Excluir de vez) ou a tecla Delete. O arquivo que some da pasta com o programa aberto só gera a pergunta se
+  foi apagado: pelo número do arquivo no disco, o programa sabe se ele foi arrastado para outro lugar. Arrastar para fora
+  restaura onde a pessoa soltou; arrastar para dentro exclui.
+- **O que se arrasta do computador para o PIMDrive é copiado** (23/12/2026: "faça eles irem como cópia e não enviar o
+  arquivo original"); entre as pastas do PIMDrive, continua movendo, e com o Shift a pessoa move. O Explorador pergunta à
+  `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que ele carrega dentro dele: por isso, só a API do Windows,
+  sem o Qt. É a mesma biblioteca dos dois comandos da Lixeira. As três classes são registradas pelo `AppxManifest.xml` do
+  pacote; no MSI, fora do pacote, elas não aparecem. O arrastar precisa do Windows 11 (no 10, continua movendo).
 - **Os testes:** `.github/workflows/pimdrive-testes.yml` compila no Linux e roda os testes do motor da sincronização e do
   painel a cada envio ao ramo `pimdrive`; `pimdrive-testes-windows.yml` roda no Windows os dos arquivos sob demanda.
 - **A montagem:** `.github/workflows/pimdrive-windows.yml` monta o instalador MSI com os roteiros do próprio Nextcloud

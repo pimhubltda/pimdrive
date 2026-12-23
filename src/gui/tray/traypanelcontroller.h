@@ -17,6 +17,7 @@
 #include <QUrl>
 
 #include <optional>
+#include <utility>
 
 namespace OCC
 {
@@ -54,6 +55,14 @@ public:
 
     /** @brief What to remember about a completed item, or nothing when it does not belong in the panel. */
     [[nodiscard]] static std::optional<RecentFile::Kind> kindOf(const SyncFileItem &item);
+
+    /**
+     * @brief The same with the path to show.
+     *
+     * A file that goes to the folder with the deleted files counts as deleted from the folder where it was, and one that
+     * comes from there as received. The files in that folder itself are never shown.
+     */
+    [[nodiscard]] static std::optional<std::pair<QString, RecentFile::Kind>> recentFileOf(const SyncFileItem &item);
 
     /** @brief The page of the site with the files deleted in the last days. */
     [[nodiscard]] static QUrl trashUrl(const QUrl &server);

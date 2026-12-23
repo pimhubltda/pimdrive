@@ -58,6 +58,31 @@ private Q_SLOTS:
         QVERIFY(!TrayPanelController::kindOf(madeAvailable));
     }
 
+    void theDeletedFilesAreShownWhereTheyWere()
+    {
+        using Kind = RecentFile::Kind;
+        const auto moved = [](const QString &from, const QString &to) {
+            auto result = item(CSYNC_INSTRUCTION_RENAME, SyncFileItem::Down);
+            result._file = from;
+            result._originalFile = from;
+            result._renameTarget = to;
+            return TrayPanelController::recentFileOf(result);
+        };
+        const auto original = QStringLiteral("Processos/Ana/a.pdf");
+        const auto deleted = QStringLiteral("Lixeira/a.pdf");
+        QCOMPARE(moved(original, deleted), std::make_pair(original, Kind::Deleted));
+        QCOMPARE(moved(deleted, original), std::make_pair(original, Kind::Received));
+        QVERIFY(!moved(deleted, QStringLiteral("Lixeira/a (excluído em 23-12 às 15h02).pdf")));
+
+        auto inside = item(CSYNC_INSTRUCTION_NEW, SyncFileItem::Down);
+        inside._file = deleted;
+        QVERIFY(!TrayPanelController::recentFileOf(inside));
+        inside._instruction = CSYNC_INSTRUCTION_REMOVE;
+        QVERIFY(!TrayPanelController::recentFileOf(inside));
+        inside._file = original;
+        QCOMPARE(TrayPanelController::recentFileOf(inside), std::make_pair(original, Kind::Deleted));
+    }
+
     void theTrashIsAPageOfTheSite()
     {
         const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/pimdrive/?pasta=lixeira")};

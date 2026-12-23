@@ -45,7 +45,7 @@ class QFile;
 
 namespace OCC
 {
-/** PIMHub LTDA: the shortcut to the deleted files, which the client keeps at the top of the synchronization folder. */
+/** PIMHub LTDA: the shortcut to the deleted files of the version 1.0.19, which the folder "Lixeira" replaced. */
 constexpr auto trashShortcutFileName = "Lixeira.url";
 }
 

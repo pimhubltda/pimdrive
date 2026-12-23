@@ -5,6 +5,7 @@
  */
 
 #include "owncloudpropagator.h"
+#include "common/constants.h"
 #include "common/syncjournaldb.h"
 #include "common/syncjournalfilerecord.h"
 #include "propagatedownload.h"
@@ -233,7 +234,8 @@ void PropagateItemJob::done(const SyncFileItem::Status statusArg, const QString 
     if (_item->_isRestoration) {
         if (_item->_status == SyncFileItem::Success
             || _item->_status == SyncFileItem::Conflict) {
-            _item->_status = SyncFileItem::Restoration;
+            // PIMHub LTDA: that a file is back in the folder with the deleted files is nothing to report.
+            _item->_status = Constants::isInTrashFolder(_item->_file) ? SyncFileItem::Success : SyncFileItem::Restoration;
         } else {
             _item->_errorString = tr("%1. Restoration failed: %2", "%1 is the generic error string, the file restoration error (%2) will be appended here").arg(_item->_errorString, errorString);
         }

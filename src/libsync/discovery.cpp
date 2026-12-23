@@ -2268,7 +2268,8 @@ bool ProcessDirectoryJob::checkPermissions(const OCC::SyncFileItemPtr &item)
             item->_instruction = CSYNC_INSTRUCTION_NEW;
             item->_direction = SyncFileItem::Down;
             item->_isRestoration = true;
-            item->_errorString = tr("Not allowed to remove, restoring");
+            // PIMHub LTDA: expected for the deleted files, which only a confirmed request deletes for good (TrashFolder).
+            item->_errorString = Constants::isInTrashFolder(item->_file) ? QString{} : tr("Not allowed to remove, restoring");
             qCWarning(lcDisco) << "checkForPermission: RESTORING" << item->_file << item->_errorString;
             return true; // (we need to recurse to restore sub items)
         }

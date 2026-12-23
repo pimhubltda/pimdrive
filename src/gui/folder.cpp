@@ -21,7 +21,8 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
-#include "trashshortcut.h"
+#include "trashfolder.h"
+#include "trashquestion.h"
 #include "tray/traypanelcontroller.h"
 #include "theme.h"
 #include "filesystem.h"
@@ -765,6 +766,7 @@ void Folder::slotWatchedPathChanged(const QStringView &path, const ChangeReason 
         }
     }
     warnOnNewExcludedItem(record, relativePath);
+    noteRemovedFromTrashFolder(relativePath.toString(), record);
 
     Q_EMIT watchedFileChangedExternally(path.toString());
 
@@ -1409,7 +1411,7 @@ void Folder::slotSyncFinished(bool success)
         if (_engine->lastLocalDiscoveryStyle() == LocalDiscoveryStyle::FilesystemOnly) {
             _timeSinceLastFullLocalDiscovery.start();
         }
-        createTrashShortcut();
+        prepareTrashFolder();
     }
 
     Q_EMIT syncStateChange();
@@ -1613,18 +1615,48 @@ void Folder::postExistingFolderNowBigActivity(const QString &folderPath) const
     user->slotAddNotification(this, existingFolderNowBigActivity);
 }
 
-void Folder::createTrashShortcut()
+TrashFolder *Folder::trashFolder()
+{
+    if (!_trashFolder && remotePath() == QLatin1String("/")) {
+        _trashFolder = new TrashFolder(_accountState->account(), path(), remotePathTrailingSlash(), this);
+        connect(_trashFolder, &TrashFolder::confirmationNeeded, this, [this](const QStringList &names) {
+            TrashQuestion::ask(_trashFolder, names);
+        });
+        connect(_trashFolder, &TrashFolder::finished, this, [this](const TrashFolder::Action action, const bool success, const QString &message) {
+            TrashQuestion::showResult(action, success, message);
+            // Also when it failed: what the user deleted in the folder comes back.
+            FolderMan::instance()->scheduleFolderForImmediateSync(this);
+        });
+    }
+    return _trashFolder;
+}
+
+void Folder::prepareTrashFolder()
 {
 #ifdef Q_OS_WIN
-    if (_hasTrashShortcut || remotePath() != QLatin1String("/")) {
+    if (_isTrashFolderPrepared || remotePath() != QLatin1String("/")) {
         return;
     }
-    _hasTrashShortcut = TrashShortcut::write(path(), TrayPanelController::trashUrl(_accountState->account()->url()));
-    // Without this, Explorer shows it as waiting for the synchronization.
-    if (_hasTrashShortcut && _vfs && _vfs->mode() == Vfs::WindowsCfApi && !_vfs->setPinState(QLatin1String(trashShortcutFileName), PinState::Excluded)) {
-        qCWarning(lcFolder) << "Could not set the pin state of the shortcut to the deleted files";
+    TrashFolder::removeOldShortcut(path());
+    const auto name = QLatin1String(TrashFolder::folderName);
+    if (!QFileInfo(QString{path() + name}).isDir()) {
+        return;
+    }
+    _isTrashFolderPrepared = true;
+    // The deleted files are not worth space on the computer, also when everything else is kept there.
+    if (_vfs && _vfs->mode() == Vfs::WindowsCfApi && !_vfs->setPinState(name, PinState::OnlineOnly)) {
+        qCWarning(lcFolder) << "Could not set the pin state of the folder with the deleted files";
     }
 #endif
+}
+
+void Folder::noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record)
+{
+    const auto name = TrashFolder::fileName(relativePath);
+    const auto trash = name.isEmpty() ? nullptr : trashFolder();
+    if (trash && !record.isDirectory() && !FileSystem::fileExists(path() + relativePath)) {
+        trash->noteRemoved(name, record.isValid() ? record._inode : 0);
+    }
 }
 
 void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
@@ -1632,7 +1664,7 @@ void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)
     auto changed = QStringList{};
     auto created = QStringList{};
     for (const auto &item : items) {
-        if (item->_type != ItemTypeVirtualDirectory || item->_direction != SyncFileItem::Down) {
+        if (item->_type != ItemTypeVirtualDirectory || item->_direction != SyncFileItem::Down || TrashFolder::contains(item->_file)) {
             continue;
         }
         if (item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {
