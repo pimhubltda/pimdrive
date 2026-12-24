@@ -1633,7 +1633,7 @@ void PropagateDirectory::slotSubJobsFinished(SyncFileItem::Status status)
                     const auto permissionsChangeHelper = [this] (const auto fileName)
                     {
                         qCDebug(lcDirectory) << fileName << "permissions changed: old permissions" << static_cast<int>(std::filesystem::status(fileName.toStdWString()).permissions());
-                        FileSystem::setFolderPermissions(fileName, FileSystem::FolderPermissions::ReadWrite);
+                        FileSystem::setFolderPermissions(fileName, FileSystem::folderPermissionsFor(_item->_remotePerm, _item->destination()));
                         Q_EMIT propagator()->touchedFile(fileName);
                         qCDebug(lcDirectory) << fileName << "applied new permissions" << static_cast<int>(std::filesystem::status(fileName.toStdWString()).permissions());
                     };

@@ -680,6 +680,21 @@ private Q_SLOTS:
     // A brand new local-only file dropped into a read-only folder cannot be uploaded.
     // It must be ignored and kept on disk, not silently deleted, and a follow-up sync
     // must be stable rather than looping (issues #7797/#10099).
+    void testFoldersThatOnlyTheServerChanges()
+    {
+        const auto permissions = [](const char *fromServer, const QString &path) {
+            return FileSystem::folderPermissionsFor(RemotePermissions::fromServerString(QString::fromLatin1(fromServer)), path);
+        };
+        QCOMPARE(FileSystem::folderPermissionsFor({}, u"Processos"_s), FileSystem::FolderPermissions::ReadWrite);
+        QCOMPARE(permissions("G", u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
+        QCOMPARE(permissions("GCK", u"Processos/Ana"_s), FileSystem::FolderPermissions::Fixed);
+        QCOMPARE(permissions("GC", u"Lixeiras"_s), FileSystem::FolderPermissions::Fixed);
+        QCOMPARE(permissions("GCK", u"Lixeira"_s), FileSystem::FolderPermissions::FixedWithRemovableFiles);
+        for (const auto *fromServer : {"GDCK", "GNCK", "GVCK", "GDNVCK"}) {
+            QCOMPARE(permissions(fromServer, u"Processos/Ana/Minha"_s), FileSystem::FolderPermissions::ReadWrite);
+        }
+    }
+
     void testNewLocalFileInReadOnlyFolderIsKept()
     {
         FakeFolder fakeFolder{FileInfo{}};

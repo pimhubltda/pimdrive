@@ -38,6 +38,7 @@ class SyncRunFileLog;
 class FolderWatcher;
 class LocalDiscoveryTracker;
 class OnlineFolderOpener;
+class FixedFolders;
 class TrashFolder;
 
 #ifdef Q_OS_MACOS
@@ -514,6 +515,8 @@ private Q_SLOTS:
 
     /** @brief Removes the shortcut of the version 1.0.19 and keeps the folder with the deleted files only online. */
     void prepareTrashFolder();
+    /** @brief After a synchronization: has Windows refuse to change the folders that only the server changes. */
+    void lockFixedFolders();
     /**
      * @brief Opens the folder when its content is only online, so that the synchronization sees the changed file in it.
      *
@@ -670,6 +673,9 @@ private:
 
     /// PIMHub LTDA: whether this run of the client already keeps the folder with the deleted files only online
     bool _isTrashFolderPrepared = false;
+    std::unique_ptr<FixedFolders> _fixedFolders;
+    /** The folders that the synchronization changed. */
+    QSet<QString> _foldersToLock;
     QPointer<TrashFolder> _trashFolder;
     QPointer<OnlineFolderOpener> _onlineFolderOpener;
 

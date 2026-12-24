@@ -22,6 +22,7 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
+#include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "trashfolder.h"
 #include "trashquestion.h"
@@ -602,6 +603,9 @@ void Folder::startVfs()
         return;
     }
 
+    // It belongs to the vfs before this one.
+    _fixedFolders.reset();
+
     const auto displayName = sidebarDisplayName();
     qCDebug(lcFolder) << "Display name for VFS folder will be:" << displayName;
     VfsSetupParams vfsParams;
@@ -625,6 +629,12 @@ void Folder::startVfs()
         if (const auto trash = relativePath == QLatin1String(TrashFolder::folderName) ? trashFolder() : nullptr) {
             trash->rememberFiles();
         }
+        // The journal gets the new folders right after this.
+        QTimer::singleShot(0, this, [this, relativePath] {
+            if (_fixedFolders) {
+                _fixedFolders->lockFoldersIn(relativePath);
+            }
+        });
     });
 
     connect(&_engine->syncFileStatusTracker(), &SyncFileStatusTracker::fileStatusChanged,
@@ -1171,6 +1181,11 @@ void Folder::wipeForRemoval()
     // Delete files that have been partially downloaded.
     slotDiscardDownloadProgress();
 
+    if (_fixedFolders) {
+        _fixedFolders->unlockAll();
+        _fixedFolders.reset();
+    }
+
     // Unregister the socket API so it does not keep the .sync_journal file open
     FolderMan::instance()->socketApi()->slotUnregisterPath(alias());
     // Close the sync journal.  Do NOT call any methods that fetch data from it
@@ -1434,6 +1449,7 @@ void Folder::slotSyncFinished(bool success)
         if (trash && !_vfs->isFolderOnlyOnline(path() + QLatin1String(TrashFolder::folderName))) {
             trash->rememberFiles();
         }
+        lockFixedFolders();
     }
 
     Q_EMIT syncStateChange();
@@ -1500,6 +1516,9 @@ void Folder::slotItemCompleted(const SyncFileItemPtr &item, ErrorCategory errorC
 {
     if (_trashFolder && !item->hasErrorStatus()) {
         _trashFolder->noteSynchronized(*item);
+    }
+    if (item->isDirectory() && item->_instruction != CSYNC_INSTRUCTION_REMOVE) {
+        _foldersToLock.insert(item->destination());
     }
 
     if (item->_instruction == CSYNC_INSTRUCTION_NONE || item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {
@@ -1660,6 +1679,21 @@ TrashFolder *Folder::trashFolder()
         });
     }
     return _trashFolder;
+}
+
+void Folder::lockFixedFolders()
+{
+#ifdef Q_OS_WIN
+    if (!_fixedFolders) {
+        _fixedFolders = std::make_unique<FixedFolders>(path(), &_journal, _vfs.data());
+        _fixedFolders->lockAll();
+    } else {
+        for (const auto &folder : std::as_const(_foldersToLock)) {
+            _fixedFolders->lock(folder);
+        }
+    }
+#endif
+    _foldersToLock.clear();
 }
 
 void Folder::prepareTrashFolder()

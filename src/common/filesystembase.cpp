@@ -26,6 +26,9 @@
 #include <securitybaseapi.h>
 #include <aclapi.h>
 #include <sddl.h>
+
+#include <cstddef>
+#include <vector>
 #endif
 
 namespace OCC {
@@ -890,8 +893,93 @@ QString FileSystem::pathtoUNC(const QString &_str)
     return QStringLiteral(R"(\\?\)") + str;
 }
 
+namespace
+{
+
+constexpr DWORD deniedWhenReadOnly = FILE_DELETE_CHILD | DELETE | FILE_WRITE_DATA | FILE_WRITE_EA | FILE_APPEND_DATA;
+
+DWORD deniedRights(const FileSystem::FolderPermissions permissions)
+{
+    switch (permissions) {
+    case FileSystem::FolderPermissions::ReadOnly:
+        return deniedWhenReadOnly;
+    case FileSystem::FolderPermissions::Fixed:
+        // Windows deletes or moves a file when it allows it for the file, or else for the folder that has it.
+        return DELETE | FILE_DELETE_CHILD;
+    case FileSystem::FolderPermissions::FixedWithRemovableFiles:
+        return DELETE;
+    case FileSystem::FolderPermissions::ReadWrite:
+        break;
+    }
+    return 0;
+}
+
+/** The SID of the current session of the user in Windows, in the memory of @p buffer. nullptr when there is none. */
+PSID sidOfSession(std::vector<std::byte> &buffer)
+{
+    Utility::UniqueHandle token;
+    HANDLE unmanagedToken = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &unmanagedToken)) {
+        return nullptr;
+    }
+    token.reset(unmanagedToken);
+    DWORD size = 0;
+    GetTokenInformation(token.get(), TokenLogonSid, nullptr, 0, &size);
+    if (size < sizeof(TOKEN_GROUPS)) {
+        return nullptr;
+    }
+    buffer.resize(size);
+    if (!GetTokenInformation(token.get(), TokenLogonSid, buffer.data(), size, &size)) {
+        return nullptr;
+    }
+    const auto groups = reinterpret_cast<const TOKEN_GROUPS *>(buffer.data());
+    return groups->GroupCount > 0 ? groups->Groups[0].Sid : nullptr;
+}
+
+}
+
+FileSystem::FolderPermissions FileSystem::aclPermission(const QString &unsafePath)
+{
+    const auto path = longWinPath(unsafePath);
+    Utility::UniqueHandle fileHandle;
+    constexpr DWORD shareMode = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    constexpr DWORD flagsAndAttributes = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL;
+    fileHandle.reset(CreateFileW(reinterpret_cast<const wchar_t *>(path.utf16()), READ_CONTROL, shareMode, nullptr, OPEN_EXISTING, flagsAndAttributes, nullptr));
+    if (fileHandle.get() == INVALID_HANDLE_VALUE) {
+        const auto lastError = GetLastError();
+        qCWarning(lcFileSystem).nospace() << "CreateFileW failed, path=" << path << " errorMessage=" << Utility::formatWinError(lastError);
+        return FolderPermissions::ReadWrite;
+    }
+
+    PACL dacl = nullptr;
+    PSECURITY_DESCRIPTOR securityDescriptorUnmanaged = nullptr;
+    if (const auto lastError = GetSecurityInfo(fileHandle.get(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &dacl, nullptr, &securityDescriptorUnmanaged);
+        lastError != ERROR_SUCCESS) {
+        qCWarning(lcFileSystem).nospace() << "GetSecurityInfo failed, path=" << path << " errorMessage=" << Utility::formatWinError(lastError);
+        return FolderPermissions::ReadWrite;
+    }
+    Utility::UniqueLocalFree<PSECURITY_DESCRIPTOR> securityDescriptor;
+    securityDescriptor.reset(securityDescriptorUnmanaged);
+
+    DWORD denied = 0;
+    for (DWORD i = 0; dacl && i < dacl->AceCount; ++i) {
+        void *ace = nullptr;
+        if (GetAce(dacl, i, &ace) && reinterpret_cast<PACE_HEADER>(ace)->AceType == ACCESS_DENIED_ACE_TYPE) {
+            denied |= reinterpret_cast<ACCESS_DENIED_ACE *>(ace)->Mask;
+        }
+    }
+    if (denied & FILE_WRITE_DATA) {
+        return FolderPermissions::ReadOnly;
+    }
+    if (denied & FILE_DELETE_CHILD) {
+        return FolderPermissions::Fixed;
+    }
+    return denied & DELETE ? FolderPermissions::FixedWithRemovableFiles : FolderPermissions::ReadWrite;
+}
+
 bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions permissions)
 {
+    const auto rightsToDeny = deniedRights(permissions);
     Utility::UniqueHandle fileHandle;
 
     constexpr SECURITY_INFORMATION securityInfo = DACL_SECURITY_INFORMATION | READ_CONTROL | WRITE_DAC;
@@ -933,6 +1021,11 @@ bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions p
         return false;
     }
 
+    // PIMHub LTDA: a folder that the user cannot delete must not stay so when the program is gone. The lock ends with the
+    // session of the user in Windows, and the program locks again when it starts.
+    auto sessionBuffer = std::vector<std::byte>{};
+    const auto sessionSid = permissions == FolderPermissions::Fixed || permissions == FolderPermissions::FixedWithRemovableFiles ? sidOfSession(sessionBuffer) : nullptr;
+
     {
         PSID sidUnmanaged = nullptr;
         if (!ConvertStringSidToSidW(L"S-1-5-32-545", &sidUnmanaged)) {
@@ -955,7 +1048,8 @@ bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions p
         << " aclSize.AclBytesFree=" << aclSize.AclBytesFree;
 
     auto newAclSize = aclSize.AclBytesInUse;
-    if (permissions == FileSystem::FolderPermissions::ReadOnly) {
+    const auto deniedSid = sessionSid ? sessionSid : sid.get();
+    if (rightsToDeny != 0) {
         // When marking a folder as read-only also allocate the size of the `ACCESS_DENIED_ACE` excluding the `SidStart`
         // (`DWORD`) member, + the SID the ACE uses
         // https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-initializeacl#remarks
@@ -963,7 +1057,7 @@ bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions p
         // Changing the ACL to read-write will remove all previously defined `ACCESS_DENIED_ACE`s, reducing the ACL size.
         // There is no need to allocate more than what is already present.
 
-        if (const auto accessDeniedAceSize = sizeof(ACCESS_DENIED_ACE) - sizeof(DWORD) + GetLengthSid(sid.get());
+        if (const auto accessDeniedAceSize = sizeof(ACCESS_DENIED_ACE) - sizeof(DWORD) + GetLengthSid(deniedSid);
             newAclSize + accessDeniedAceSize < 65532) {
             // Apparently the maximum size of an ACL is 65532 bytes (quite close to u16_max).  Any value above that
             // causes the `InitialiceAcl()` function to fail with "WindowsError 57: The parameter is incorrect".
@@ -991,10 +1085,10 @@ bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions p
         return false;
     }
 
-    if (permissions == FileSystem::FolderPermissions::ReadOnly) {
+    if (rightsToDeny != 0) {
         // the access denied ACE needs to appear at the start of the ACL
         if (!AddAccessDeniedAceEx(newDacl.get(), ACL_REVISION, NO_PROPAGATE_INHERIT_ACE,
-                                  FILE_DELETE_CHILD | DELETE | FILE_WRITE_DATA | FILE_WRITE_EA | FILE_APPEND_DATA, sid.get())) {
+                                  rightsToDeny, deniedSid)) {
             const auto lastError = GetLastError();
             qCWarning(lcFileSystem).nospace() << "AddAccessDeniedAceEx failed, path=" << path << " errorMessage=" << Utility::formatWinError(lastError);
             return false;

@@ -10,6 +10,7 @@
 
 #include "owncloudlib.h"
 #include "common/filesystembase.h"
+#include "common/remotepermissions.h"
 
 #include <QString>
 #include <QStringList>
@@ -135,6 +136,14 @@ namespace FileSystem {
                                                   bool *permissionsChanged = nullptr) noexcept;
 
     bool OWNCLOUDSYNC_EXPORT isFolderReadOnly(const std::filesystem::path &path) noexcept;
+
+    /**
+     * PIMHub LTDA: what the user can do with a folder on the computer, from the permissions that the server gives.
+     *
+     * A folder that can neither be deleted, renamed nor moved is Fixed, also when files can be added to it.
+     * @param relativePath Its path, relative to the synchronization folder.
+     */
+    [[nodiscard]] FileSystem::FolderPermissions OWNCLOUDSYNC_EXPORT folderPermissionsFor(const RemotePermissions &permissions, const QString &relativePath);
 
     /**
      * Rename the file \a originFileName to \a destinationFileName, and

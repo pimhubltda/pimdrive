@@ -49,6 +49,14 @@ produto da Nextcloud GmbH.
   sincronização espera; se outra mudança a fizer rodar antes, o arquivo volta e a pergunta continua (na 1.0.21 e na 1.0.22,
   a sincronização de menos de meio segundo o trazia antes da pergunta, que não aparecia). O que sai da pasta porque foi
   excluído de vez no site não gera pergunta. Arrastar para fora restaura onde a pessoa soltou; arrastar para dentro exclui.
+- **As pastas do Hub não se mexem pelo computador** (23/12/2026: "as pastas nativas do Hub não podem ser excluídas,
+  renomeadas, nem nada referente a manipulação. Isso será feito pelo navegador"; em Processos, nem criar): Processos, a do
+  cliente, a do processo, Documentos, Prompts, Papel timbrado, Documentos iniciais, a pessoal e a Lixeira. O Hub (v1146) as
+  manda sem as permissões de excluir, renomear e mover, e o Windows recusa na hora (`FolderPermissions::Fixed`, no ACL da
+  pasta; `src/gui/fixedfolders.*`). Desfazer depois não bastava: o Explorador exclui primeiro os arquivos de dentro, e cada
+  um chegava ao Hub. A proibição vale para o SID da sessão da pessoa no Windows: desinstalado o programa, ela acaba quando
+  a pessoa sai do Windows, e a pasta que sobrou se exclui; ao abrir, o programa tranca de novo. Desconectar a conta
+  destranca na hora.
 - **O que se arrasta do computador para o PIMDrive é copiado** (23/12/2026: "faça eles irem como cópia e não enviar o
   arquivo original"); entre as pastas do PIMDrive, continua movendo, e com o Shift a pessoa move. O Explorador pergunta à
   `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que ele carrega dentro dele: por isso, só a API do Windows,

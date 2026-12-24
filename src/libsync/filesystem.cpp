@@ -6,6 +6,7 @@
 
 #include "filesystem.h"
 
+#include "common/constants.h"
 #include "common/utility.h"
 #include "csync.h"
 #include "vio/csync_vio_local.h"
@@ -650,6 +651,8 @@ bool FileSystem::setFolderPermissions(const QString &path,
 
             break;
         }
+        case OCC::FileSystem::FolderPermissions::Fixed:
+        case OCC::FileSystem::FolderPermissions::FixedWithRemovableFiles:
         case OCC::FileSystem::FolderPermissions::ReadWrite: {
             qCDebug(lcFileSystem()).nospace() << "ensuring folder is read/writable path=" << path;
 
@@ -718,65 +721,7 @@ bool FileSystem::setFolderPermissions(const QString &path,
 bool FileSystem::isFolderReadOnly(const std::filesystem::path &path) noexcept
 {
 #ifdef Q_OS_WIN
-    Utility::UniqueHandle fileHandle;
-    constexpr SECURITY_INFORMATION securityInfo = DACL_SECURITY_INFORMATION | READ_CONTROL;
-    PACL resultDacl = nullptr;
-    Utility::UniqueLocalFree<PSECURITY_DESCRIPTOR> securityDescriptor;
-
-    const auto longPath = longWinPath(QString::fromStdWString(path.wstring()));
-    const auto rawLongPath = reinterpret_cast<const wchar_t *>(longPath.utf16());
-    qCDebug(lcFileSystem()).nospace() << "Checking whether folder is read only, path=" << longPath;
-
-    // CreateFileW is known to work with long paths in the \\?\ variant
-    constexpr DWORD desiredAccess = READ_CONTROL;
-    constexpr DWORD shareMode = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-    constexpr DWORD creationDisposition = OPEN_EXISTING;
-    constexpr DWORD flagsAndAttributes = FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL;
-    fileHandle.reset(CreateFileW(rawLongPath, desiredAccess, shareMode, nullptr, creationDisposition, flagsAndAttributes, nullptr));
-
-    if (fileHandle.get() == INVALID_HANDLE_VALUE) {
-        const auto lastError = GetLastError();
-        qCWarning(lcFileSystem).nospace() << "CreateFileW failed, path=" << longPath << " errorMessage=" << Utility::formatWinError(lastError);
-        return false;
-    }
-
-    {
-        PSECURITY_DESCRIPTOR securityDescriptorUnmanaged = nullptr;
-        if (const auto lastError = GetSecurityInfo(fileHandle.get(), SE_FILE_OBJECT, securityInfo, nullptr, nullptr, &resultDacl, nullptr, &securityDescriptorUnmanaged); lastError != ERROR_SUCCESS) {
-            qCWarning(lcFileSystem).nospace() << "GetSecurityInfo failed, path=" << longPath << " errorMessage=" << Utility::formatWinError(lastError);
-            return false;
-        }
-        securityDescriptor.reset(securityDescriptorUnmanaged);
-    }
-
-    if (!resultDacl) {
-        qCWarning(lcFileSystem).nospace() << "failed to retrieve DACL needed to figure out whether a folder is read-only, path=" << longPath;
-        return false;
-    }
-
-    ACL_SIZE_INFORMATION aclSize;
-    if (!GetAclInformation(resultDacl, &aclSize, sizeof(aclSize), AclSizeInformation)) {
-        const auto lastError = GetLastError();
-        qCWarning(lcFileSystem).nospace() << "GetAclInformation failed, path=" << longPath << " errorMessage=" << Utility::formatWinError(lastError);
-        return false;
-    }
-
-    for (int i = 0; i < aclSize.AceCount; ++i) {
-        void *currentAce = nullptr;
-        if (!GetAce(resultDacl, i, &currentAce)) {
-            qCWarning(lcFileSystem).nospace() << "GetAce failed, path=" << longPath << " errorMessage=" << Utility::formatWinError(GetLastError());
-            return false;
-        }
-
-        const auto currentAceHeader = reinterpret_cast<PACE_HEADER>(currentAce);
-
-        if ((ACCESS_DENIED_ACE_TYPE == (currentAceHeader->AceType & ACCESS_DENIED_ACE_TYPE))) {
-            qCInfo(lcFileSystem()).nospace() << "Detected access denied ACL: assuming read-only, path=" << longPath;
-            return true;
-        }
-    }
-
-    return false;
+    return aclPermission(QString::fromStdWString(path.wstring())) == FolderPermissions::ReadOnly;
 #else
     try
     {
@@ -800,6 +745,22 @@ bool FileSystem::isFolderReadOnly(const std::filesystem::path &path) noexcept
         return false;
     }
 #endif
+}
+
+FileSystem::FolderPermissions FileSystem::folderPermissionsFor(const RemotePermissions &permissions, const QString &relativePath)
+{
+    if (permissions.isNull()) {
+        return FolderPermissions::ReadWrite;
+    }
+    if (!permissions.hasPermissionsForReadWrite()) {
+        return FolderPermissions::ReadOnly;
+    }
+    if (permissions.hasPermission(RemotePermissions::CanDelete) || permissions.hasPermission(RemotePermissions::CanRename)
+        || permissions.hasPermission(RemotePermissions::CanMove)) {
+        return FolderPermissions::ReadWrite;
+    }
+    // The deleted files are read-only, and the user restores one by moving it to another folder.
+    return Constants::isInTrashFolder(relativePath) ? FolderPermissions::FixedWithRemovableFiles : FolderPermissions::Fixed;
 }
 
 FileSystem::FilePermissionsRestore::FilePermissionsRestore(const QString &path, FolderPermissions temporaryPermissions)
