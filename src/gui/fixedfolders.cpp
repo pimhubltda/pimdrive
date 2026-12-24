@@ -111,7 +111,9 @@ void FixedFolders::lockItem(const SyncJournalFileRecord &record)
         }
         const auto current = currentPermissions(path);
         if (!FileSystem::isFixedFile(record._remotePerm)) {
-            if (current == FileSystem::FolderPermissions::Fixed) {
+            // An attempt to delete a read-only file can clear its attribute, and then the synchronization takes it for writable.
+            const auto isWritable = record._remotePerm.hasPermission(RemotePermissions::CanWrite) && !record._lockstate._locked;
+            if (current == FileSystem::FolderPermissions::Fixed || (current == FileSystem::FolderPermissions::ReadOnly && isWritable)) {
                 setPermissions(path, FileSystem::FolderPermissions::ReadWrite);
             }
             _locked.remove(relativePath);
