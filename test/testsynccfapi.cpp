@@ -1850,8 +1850,19 @@ private Q_SLOTS:
         QVERIFY(!fakeFolder.currentRemoteState().find(u"Lixeira/2.txt"_s));
     }
 
+    void testOnlyTheServerChangesTheFixedFolders_data()
+    {
+        QTest::addColumn<QString>("part");
+        // Each one starts anew, so that a failure in one does not hide the others.
+        for (const auto &part : {"folders of the server", "files of the server", "file given to the user", "files of the user", "changes of the server", "new permissions",
+                 "changed file of the server", "disconnected"}) {
+            QTest::newRow(part) << QString::fromLatin1(part);
+        }
+    }
+
     void testOnlyTheServerChangesTheFixedFolders()
     {
+        QFETCH(QString, part);
         auto fakeFolder = FakeFolder{FileInfo{}};
         const auto vfs = setupVfs(fakeFolder);
         auto &remote = fakeFolder.remoteModifier();
@@ -1904,6 +1915,12 @@ private Q_SLOTS:
             QCoreApplication::processEvents();
             return success;
         };
+        // After a change on the computer, a synchronization can ask for another one.
+        const auto settle = [&sync] {
+            sync();
+            sync();
+            return sync();
+        };
 
         const auto run = [](const QString &command) {
             auto shell = QProcess{};
@@ -1943,21 +1960,6 @@ private Q_SLOTS:
             QVERIFY(vfs->isFolderInSync(fakeFolder.localPath() + path));
         }
 
-        // The user can neither create, rename, move nor delete the folders of the server.
-        QVERIFY(run(u"mkdir "_s + native(u"Processos/Nova"_s)));
-        QVERIFY(!exists(u"Processos/Nova"_s));
-        QVERIFY(run(u"echo x > "_s + native(u"Processos/solto.txt"_s)));
-        QVERIFY(!exists(u"Processos/solto.txt"_s));
-        for (const auto &path : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Processo"_s, u"Prompts"_s, u"Lixeira"_s}) {
-            QVERIFY(run(u"ren "_s + native(path) + u" Outra"_s));
-            QVERIFY2(exists(path), qPrintable(path));
-            QVERIFY(run(u"move "_s + native(path) + u" "_s + native(u"Cursos"_s)));
-            QVERIFY2(exists(path), qPrintable(path));
-        }
-        QVERIFY(run(u"rmdir "_s + native(u"Prompts"_s)));
-        QVERIFY(exists(u"Prompts"_s));
-
-        // Nor the files of the server in them, before and after they are opened.
         const auto autos = u"Processos/Ana/Processo/Autos.txt"_s;
         const auto isFileFixed = [&](const QString &path) {
             const auto before = QFileInfo{fakeFolder.localPath() + path}.size();
@@ -1969,110 +1971,141 @@ private Q_SLOTS:
         const auto read = [&](const QString &path) {
             return run(u"type "_s + native(path)) && sync() && sync();
         };
-        QVERIFY(isFileFixed(autos));
-        QVERIFY(vfs->isFolderInSync(fakeFolder.localPath() + autos));
-        QVERIFY(read(autos));
-        QVERIFY(isFileFixed(autos));
 
-        // The server replaces, renames and deletes them, also after they were opened.
-        remote.setContents(autos, 'N');
-        remote.appendByte(autos);
-        QVERIFY(sync());
-        QVERIFY(sync());
-        QCOMPARE(QFileInfo{fakeFolder.localPath() + autos}.size(), 65);
-        QVERIFY(isFileFixed(autos));
-        const auto renamed = u"Processos/Ana/Processo/Autos novos.txt"_s;
-        remote.rename(autos, renamed);
-        QVERIFY(sync());
-        QVERIFY(!exists(autos));
-        QVERIFY(exists(renamed));
-        QVERIFY(isFileFixed(renamed));
-        remote.remove(renamed);
-        QVERIFY(sync());
-        QVERIFY(!exists(renamed));
-        remote.insert(autos, 32);
-        allow(autos, u"G"_s);
-        QVERIFY(sync());
-        QVERIFY(exists(autos));
-        QVERIFY(isFileFixed(autos));
-
-        // From now on the user can delete it.
-        allow(autos, u"GWDNV"_s);
-        remote.appendByte(autos);
-        QVERIFY(sync());
-        QVERIFY(read(autos));
-        QVERIFY(run(u"del /f /a "_s + native(autos)));
-        QVERIFY(!exists(autos));
-        QVERIFY(sync());
-        QVERIFY(!fakeFolder.currentRemoteState().find(autos));
-
-        // The files and the folders of the user in them can change.
-        QVERIFY(run(u"echo x > "_s + native(u"Processos/Ana/Processo/Novo.txt"_s)));
-        QVERIFY(run(u"mkdir "_s + native(u"Processos/Ana/Provas"_s)));
-        QVERIFY(run(u"ren "_s + native(u"Processos/Ana/Minha"_s) + u" Nossa"_s));
-        QVERIFY(run(u"del /f /a "_s + native(u"Processos/Ana/Processo/Laudo.txt"_s)));
-        QVERIFY(run(u"move "_s + native(u"Lixeira/Antigo.txt"_s) + u" "_s + native(u"Processos/Ana/Processo"_s)));
-        QVERIFY(sync());
-        QVERIFY(sync());
-        auto state = fakeFolder.currentRemoteState();
-        QVERIFY(state.find(u"Processos/Ana/Processo/Novo.txt"_s));
-        QVERIFY(state.find(u"Processos/Ana/Provas"_s));
-        QVERIFY(state.find(u"Processos/Ana/Nossa"_s));
-        QVERIFY(!state.find(u"Processos/Ana/Processo/Laudo.txt"_s));
-        QVERIFY(state.find(u"Processos/Ana/Processo/Antigo.txt"_s));
-        QVERIFY(!state.find(u"Lixeira/Antigo.txt"_s));
-
-        // The server does all of it.
-        addProcess(u"Processos/Bia"_s);
-        QVERIFY(sync());
-        QVERIFY(exists(u"Processos/Bia"_s));
-        QCOMPARE(permissions(u"Processos/Bia"_s), FileSystem::FolderPermissions::Fixed);
-        QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
-        remote.rename(u"Processos/Ana"_s, u"Processos/Ana Souza"_s);
-        remote.rename(u"Prompts"_s, u"Meus prompts"_s);
-        QVERIFY(sync());
-        QVERIFY(!exists(u"Processos/Ana"_s));
-        QVERIFY(exists(u"Processos/Ana Souza/Processo/Novo.txt"_s));
-        QVERIFY(exists(u"Meus prompts"_s));
-        QCOMPARE(permissions(u"Processos/Ana Souza"_s), FileSystem::FolderPermissions::Fixed);
-        QCOMPARE(permissions(u"Processos/Ana Souza/Processo"_s), FileSystem::FolderPermissions::Fixed);
-        QCOMPARE(permissions(u"Meus prompts"_s), FileSystem::FolderPermissions::Fixed);
-        remote.remove(u"Processos/Ana Souza/Processo"_s);
-        remote.remove(u"Processos/Bia"_s);
-        QVERIFY(sync());
-        QVERIFY(!exists(u"Processos/Ana Souza/Processo"_s));
-        QVERIFY(!exists(u"Processos/Bia"_s));
-        QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
-
-        // From now on the user can change a folder that was fixed, and the other way around.
-        allow(u"Meus prompts"_s, u"GDNVCK"_s);
-        allow(u"Cursos"_s, u"GCK"_s);
-        remote.insert(u"Meus prompts/a.txt"_s, 8);
-        remote.insert(u"Cursos/a.txt"_s, 8);
-        QVERIFY(sync());
-        QCOMPARE(permissions(u"Meus prompts"_s), FileSystem::FolderPermissions::ReadWrite);
-        QCOMPARE(permissions(u"Cursos"_s), FileSystem::FolderPermissions::Fixed);
-
-        // What the user writes in a file of the server goes to a copy, and the file comes back.
-        addProcess(u"Processos/Carla"_s);
-        const auto others = u"Processos/Carla/Processo/Autos.txt"_s;
-        remote.insert(others, 64);
-        allow(others, u"G"_s);
-        QVERIFY(sync());
-        for (const auto &path : {u"Processos/Carla"_s, u"Processos/Carla/Processo"_s}) {
-            QVERIFY(run(u"dir "_s + native(path)));
+        if (part == u"folders of the server"_s) {
+            // The user can neither create, rename, move nor delete the folders of the server.
+            QVERIFY(run(u"mkdir "_s + native(u"Processos/Nova"_s)));
+            QVERIFY(!exists(u"Processos/Nova"_s));
+            QVERIFY(run(u"echo x > "_s + native(u"Processos/solto.txt"_s)));
+            QVERIFY(!exists(u"Processos/solto.txt"_s));
+            for (const auto &path : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Processo"_s, u"Prompts"_s, u"Lixeira"_s}) {
+                QVERIFY(run(u"ren "_s + native(path) + u" Outra"_s));
+                QVERIFY2(exists(path), qPrintable(path));
+                QVERIFY(run(u"move "_s + native(path) + u" "_s + native(u"Cursos"_s)));
+                QVERIFY2(exists(path), qPrintable(path));
+            }
+            QVERIFY(run(u"rmdir "_s + native(u"Prompts"_s)));
+            QVERIFY(exists(u"Prompts"_s));
         }
-        QVERIFY(isFileFixed(others));
-        QVERIFY(run(u"echo x>>"_s + native(others)));
-        QVERIFY(sync());
-        QVERIFY(sync());
-        QCOMPARE(QFileInfo{fakeFolder.localPath() + others}.size(), 64);
-        QVERIFY(isFileFixed(others));
 
-        // Disconnected: the folder belongs to the user.
-        fixed.unlockAll();
-        for (const auto &path : {QString{}, u"Processos"_s, u"Processos/Ana Souza"_s, u"Cursos"_s, u"Lixeira"_s}) {
-            QCOMPARE(permissions(path), FileSystem::FolderPermissions::ReadWrite);
+        if (part == u"files of the server"_s) {
+            // Nor the files of the server in them, before and after they are opened.
+            QVERIFY(isFileFixed(autos));
+            QVERIFY(vfs->isFolderInSync(fakeFolder.localPath() + autos));
+            QVERIFY(read(autos));
+            QVERIFY(isFileFixed(autos));
+
+            // The server replaces, renames and deletes them, also after they were opened.
+            remote.setContents(autos, 'N');
+            remote.appendByte(autos);
+            QVERIFY(sync());
+            QVERIFY(sync());
+            QCOMPARE(QFileInfo{fakeFolder.localPath() + autos}.size(), 65);
+            QVERIFY(isFileFixed(autos));
+            const auto renamed = u"Processos/Ana/Processo/Autos novos.txt"_s;
+            remote.rename(autos, renamed);
+            QVERIFY(sync());
+            QVERIFY(!exists(autos));
+            QVERIFY(exists(renamed));
+            QVERIFY(isFileFixed(renamed));
+            remote.remove(renamed);
+            QVERIFY(sync());
+            QVERIFY(!exists(renamed));
+            remote.insert(autos, 32);
+            allow(autos, u"G"_s);
+            QVERIFY(sync());
+            QVERIFY(exists(autos));
+            QVERIFY(isFileFixed(autos));
+        }
+
+        if (part == u"file given to the user"_s) {
+            // From now on the user can delete it.
+            QVERIFY(isFileFixed(autos));
+            allow(autos, u"GWDNV"_s);
+            remote.appendByte(autos);
+            QVERIFY(sync());
+            QVERIFY(read(autos));
+            QVERIFY(run(u"del /f /a "_s + native(autos)));
+            QVERIFY(!exists(autos));
+            QVERIFY(settle());
+            QVERIFY(!fakeFolder.currentRemoteState().find(autos));
+        }
+
+        if (part == u"files of the user"_s) {
+            // The files and the folders of the user in them can change.
+            QVERIFY(run(u"echo x > "_s + native(u"Processos/Ana/Processo/Novo.txt"_s)));
+            QVERIFY(run(u"mkdir "_s + native(u"Processos/Ana/Provas"_s)));
+            QVERIFY(run(u"ren "_s + native(u"Processos/Ana/Minha"_s) + u" Nossa"_s));
+            QVERIFY(run(u"del /f /a "_s + native(u"Processos/Ana/Processo/Laudo.txt"_s)));
+            QVERIFY(run(u"move "_s + native(u"Lixeira/Antigo.txt"_s) + u" "_s + native(u"Processos/Ana/Processo"_s)));
+            QVERIFY(settle());
+            auto state = fakeFolder.currentRemoteState();
+            QVERIFY(state.find(u"Processos/Ana/Processo/Novo.txt"_s));
+            QVERIFY(state.find(u"Processos/Ana/Provas"_s));
+            QVERIFY(state.find(u"Processos/Ana/Nossa"_s));
+            QVERIFY(!state.find(u"Processos/Ana/Processo/Laudo.txt"_s));
+            QVERIFY(state.find(u"Processos/Ana/Processo/Antigo.txt"_s));
+            QVERIFY(!state.find(u"Lixeira/Antigo.txt"_s));
+        }
+
+        if (part == u"changes of the server"_s) {
+            // The server does all of it.
+            addProcess(u"Processos/Bia"_s);
+            QVERIFY(sync());
+            QVERIFY(exists(u"Processos/Bia"_s));
+            QCOMPARE(permissions(u"Processos/Bia"_s), FileSystem::FolderPermissions::Fixed);
+            QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
+            remote.rename(u"Processos/Ana"_s, u"Processos/Ana Souza"_s);
+            remote.rename(u"Prompts"_s, u"Meus prompts"_s);
+            QVERIFY(sync());
+            QVERIFY(!exists(u"Processos/Ana"_s));
+            QVERIFY(exists(u"Processos/Ana Souza/Processo/Laudo.txt"_s));
+            QVERIFY(exists(u"Meus prompts"_s));
+            QCOMPARE(permissions(u"Processos/Ana Souza"_s), FileSystem::FolderPermissions::Fixed);
+            QCOMPARE(permissions(u"Processos/Ana Souza/Processo"_s), FileSystem::FolderPermissions::Fixed);
+            QCOMPARE(permissions(u"Meus prompts"_s), FileSystem::FolderPermissions::Fixed);
+            remote.remove(u"Processos/Ana Souza/Processo"_s);
+            remote.remove(u"Processos/Bia"_s);
+            QVERIFY(sync());
+            QVERIFY(!exists(u"Processos/Ana Souza/Processo"_s));
+            QVERIFY(!exists(u"Processos/Bia"_s));
+            QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
+        }
+
+        if (part == u"new permissions"_s) {
+            // From now on the user can change a folder that was fixed, and the other way around.
+            allow(u"Prompts"_s, u"GDNVCK"_s);
+            allow(u"Cursos"_s, u"GCK"_s);
+            remote.insert(u"Prompts/a.txt"_s, 8);
+            remote.insert(u"Cursos/a.txt"_s, 8);
+            QVERIFY(sync());
+            QCOMPARE(permissions(u"Prompts"_s), FileSystem::FolderPermissions::ReadWrite);
+            QCOMPARE(permissions(u"Cursos"_s), FileSystem::FolderPermissions::Fixed);
+        }
+
+        if (part == u"changed file of the server"_s) {
+            // What the user writes in a file of the server goes to a copy, and the file comes back.
+            addProcess(u"Processos/Carla"_s);
+            const auto others = u"Processos/Carla/Processo/Autos.txt"_s;
+            remote.insert(others, 64);
+            allow(others, u"G"_s);
+            QVERIFY(sync());
+            for (const auto &path : {u"Processos/Carla"_s, u"Processos/Carla/Processo"_s}) {
+                QVERIFY(run(u"dir "_s + native(path)));
+            }
+            QVERIFY(isFileFixed(others));
+            QVERIFY(run(u"echo x>>"_s + native(others)));
+            QVERIFY(settle());
+            QCOMPARE(QFileInfo{fakeFolder.localPath() + others}.size(), 64);
+            QVERIFY(isFileFixed(others));
+        }
+
+        if (part == u"disconnected"_s) {
+            // Disconnected: the folder belongs to the user.
+            fixed.unlockAll();
+            for (const auto &path : {QString{}, u"Processos"_s, u"Processos/Ana"_s, u"Cursos"_s, u"Lixeira"_s}) {
+                QCOMPARE(permissions(path), FileSystem::FolderPermissions::ReadWrite);
+            }
         }
     }
 
