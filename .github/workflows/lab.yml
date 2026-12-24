@@ -1,0 +1,14 @@
+name: Lab das pastas
+on:
+  push:
+    branches: [lab-pastas]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: .\lab.ps1
