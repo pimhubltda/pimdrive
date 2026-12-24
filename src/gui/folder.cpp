@@ -632,7 +632,7 @@ void Folder::startVfs()
         // The journal gets the new folders right after this.
         QTimer::singleShot(0, this, [this, relativePath] {
             if (_fixedFolders) {
-                _fixedFolders->lockFoldersIn(relativePath);
+                _fixedFolders->lockItemsIn(relativePath);
             }
         });
     });
@@ -1517,8 +1517,8 @@ void Folder::slotItemCompleted(const SyncFileItemPtr &item, ErrorCategory errorC
     if (_trashFolder && !item->hasErrorStatus()) {
         _trashFolder->noteSynchronized(*item);
     }
-    if (item->isDirectory() && item->_instruction != CSYNC_INSTRUCTION_REMOVE) {
-        _foldersToLock.insert(item->destination());
+    if (item->_instruction != CSYNC_INSTRUCTION_REMOVE && (item->isDirectory() || item->_instruction != CSYNC_INSTRUCTION_NONE)) {
+        _itemsToLock.append(item->destination());
     }
 
     if (item->_instruction == CSYNC_INSTRUCTION_NONE || item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {
@@ -1688,12 +1688,15 @@ void Folder::lockFixedFolders()
         _fixedFolders = std::make_unique<FixedFolders>(path(), &_journal, _vfs.data());
         _fixedFolders->lockAll();
     } else {
-        for (const auto &folder : std::as_const(_foldersToLock)) {
-            _fixedFolders->lock(folder);
+        // A folder comes before what is in it.
+        _itemsToLock.sort();
+        _itemsToLock.removeDuplicates();
+        for (const auto &item : std::as_const(_itemsToLock)) {
+            _fixedFolders->lock(item);
         }
     }
 #endif
-    _foldersToLock.clear();
+    _itemsToLock.clear();
 }
 
 void Folder::prepareTrashFolder()

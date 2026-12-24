@@ -56,7 +56,9 @@ produto da Nextcloud GmbH.
   pasta; `src/gui/fixedfolders.*`). Desfazer depois não bastava: o Explorador exclui primeiro os arquivos de dentro, e cada
   um chegava ao Hub. A proibição vale para o SID da sessão da pessoa no Windows: desinstalado o programa, ela acaba quando
   a pessoa sai do Windows, e a pasta que sobrou se exclui; ao abrir, o programa tranca de novo. Desconectar a conta
-  destranca na hora.
+  destranca na hora. O mesmo vale para o arquivo que o Hub manda sem as três permissões (o "Autos do processo" que ele
+  monta, o "Como usar", os Documentos assinados). O programa destranca só o que o próprio Hub renomeou, trocou ou excluiu
+  (`FileSystem::unlockFixed`) e tranca de novo no fim da sincronização.
 - **O que se arrasta do computador para o PIMDrive é copiado** (23/12/2026: "faça eles irem como cópia e não enviar o
   arquivo original"); entre as pastas do PIMDrive, continua movendo, e com o Shift a pessoa move. O Explorador pergunta à
   `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que ele carrega dentro dele: por isso, só a API do Windows,

@@ -145,6 +145,9 @@ namespace FileSystem {
      */
     [[nodiscard]] FileSystem::FolderPermissions OWNCLOUDSYNC_EXPORT folderPermissionsFor(const RemotePermissions &permissions, const QString &relativePath);
 
+    /** PIMHub LTDA: whether only the server deletes, renames or moves this file. */
+    [[nodiscard]] bool OWNCLOUDSYNC_EXPORT isFixedFile(const RemotePermissions &permissions);
+
     /**
      * Rename the file \a originFileName to \a destinationFileName, and
      * overwrite the destination if it already exists - without extra checks.

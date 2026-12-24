@@ -1889,11 +1889,11 @@ private Q_SLOTS:
         auto context = QObject{};
         connect(vfs.data(), &Vfs::folderPopulated, &context, [&fixed, &context](const QString &path) {
             QTimer::singleShot(0, &context, [&fixed, path] {
-                fixed.lockFoldersIn(path);
+                fixed.lockItemsIn(path);
             });
         });
         connect(&fakeFolder.syncEngine(), &SyncEngine::itemCompleted, &context, [&fixed, &context](const SyncFileItemPtr &item) {
-            if (item->isDirectory() && item->_instruction != CSYNC_INSTRUCTION_REMOVE) {
+            if (item->_instruction != CSYNC_INSTRUCTION_REMOVE) {
                 QTimer::singleShot(0, &context, [&fixed, path = item->destination()] {
                     fixed.lock(path);
                 });
@@ -1956,8 +1956,55 @@ private Q_SLOTS:
         }
         QVERIFY(run(u"rmdir "_s + native(u"Prompts"_s)));
         QVERIFY(exists(u"Prompts"_s));
-        QVERIFY(run(u"del /f /a "_s + native(u"Processos/Ana/Processo/Autos.txt"_s)));
-        QVERIFY(exists(u"Processos/Ana/Processo/Autos.txt"_s));
+
+        // Nor the files of the server in them, before and after they are opened.
+        const auto autos = u"Processos/Ana/Processo/Autos.txt"_s;
+        const auto isFileFixed = [&](const QString &path) {
+            const auto before = QFileInfo{fakeFolder.localPath() + path}.size();
+            return run(u"del /f /a "_s + native(path)) && exists(path)
+                && run(u"ren "_s + native(path) + u" Outro.txt"_s) && exists(path)
+                && run(u"move "_s + native(path) + u" "_s + native(u"Cursos"_s)) && exists(path)
+                && QFileInfo{fakeFolder.localPath() + path}.size() == before;
+        };
+        const auto read = [&](const QString &path) {
+            return run(u"type "_s + native(path)) && sync() && sync();
+        };
+        QVERIFY(isFileFixed(autos));
+        QVERIFY(vfs->isFolderInSync(fakeFolder.localPath() + autos));
+        QVERIFY(read(autos));
+        QVERIFY(isFileFixed(autos));
+
+        // The server replaces, renames and deletes them, also after they were opened.
+        remote.setContents(autos, 'N');
+        remote.appendByte(autos);
+        QVERIFY(sync());
+        QVERIFY(sync());
+        QCOMPARE(QFileInfo{fakeFolder.localPath() + autos}.size(), 65);
+        QVERIFY(isFileFixed(autos));
+        const auto renamed = u"Processos/Ana/Processo/Autos novos.txt"_s;
+        remote.rename(autos, renamed);
+        QVERIFY(sync());
+        QVERIFY(!exists(autos));
+        QVERIFY(exists(renamed));
+        QVERIFY(isFileFixed(renamed));
+        remote.remove(renamed);
+        QVERIFY(sync());
+        QVERIFY(!exists(renamed));
+        remote.insert(autos, 32);
+        allow(autos, u"G"_s);
+        QVERIFY(sync());
+        QVERIFY(exists(autos));
+        QVERIFY(isFileFixed(autos));
+
+        // From now on the user can delete it.
+        allow(autos, u"GWDNV"_s);
+        remote.appendByte(autos);
+        QVERIFY(sync());
+        QVERIFY(read(autos));
+        QVERIFY(run(u"del /f /a "_s + native(autos)));
+        QVERIFY(!exists(autos));
+        QVERIFY(sync());
+        QVERIFY(!fakeFolder.currentRemoteState().find(autos));
 
         // The files and the folders of the user in them can change.
         QVERIFY(run(u"echo x > "_s + native(u"Processos/Ana/Processo/Novo.txt"_s)));

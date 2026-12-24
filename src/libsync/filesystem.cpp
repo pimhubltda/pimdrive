@@ -763,6 +763,12 @@ FileSystem::FolderPermissions FileSystem::folderPermissionsFor(const RemotePermi
     return Constants::isInTrashFolder(relativePath) ? FolderPermissions::FixedWithRemovableFiles : FolderPermissions::Fixed;
 }
 
+bool FileSystem::isFixedFile(const RemotePermissions &permissions)
+{
+    return !permissions.isNull() && !permissions.hasPermission(RemotePermissions::CanDelete) && !permissions.hasPermission(RemotePermissions::CanRename)
+        && !permissions.hasPermission(RemotePermissions::CanMove);
+}
+
 FileSystem::FilePermissionsRestore::FilePermissionsRestore(const QString &path, FolderPermissions temporaryPermissions)
     : _path(path)
 {
@@ -827,6 +833,9 @@ bool FileSystem::uncheckedRenameReplace(const QString &originFileName, const QSt
     // You can not overwrite a read-only file on windows.
     if (!isWritable(destinationFileName)) {
         setFileReadOnly(destinationFileName, false);
+    }
+    if (fileExists(destinationFileName)) {
+        unlockFixed(destinationFileName);
     }
 
     BOOL ok = 0;

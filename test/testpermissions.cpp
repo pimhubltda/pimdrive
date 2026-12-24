@@ -693,6 +693,11 @@ private Q_SLOTS:
         for (const auto *fromServer : {"GDCK", "GNCK", "GVCK", "GDNVCK"}) {
             QCOMPARE(permissions(fromServer, u"Processos/Ana/Minha"_s), FileSystem::FolderPermissions::ReadWrite);
         }
+        QVERIFY(!FileSystem::isFixedFile({}));
+        QVERIFY(FileSystem::isFixedFile(RemotePermissions::fromServerString(u"G"_s)));
+        for (const auto &fromServer : {u"GV"_s, u"GD"_s, u"GWNV"_s, u"GWDNV"_s}) {
+            QVERIFY(!FileSystem::isFixedFile(RemotePermissions::fromServerString(fromServer)));
+        }
     }
 
     void testNewLocalFileInReadOnlyFolderIsKept()

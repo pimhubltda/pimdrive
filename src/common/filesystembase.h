@@ -44,8 +44,8 @@ namespace FileSystem {
         ReadOnly,
         ReadWrite,
         /**
-         * PIMHub LTDA: only the server moves, renames or deletes this folder, and the folders like it in it. What the user
-         * puts in it can change. On Windows until the user signs out; the same as ReadWrite on other systems.
+         * PIMHub LTDA: only the server moves, renames or deletes this folder (or file), and the ones like it in it. What the
+         * user puts in it can change. On Windows until the user signs out; the same as ReadWrite on other systems.
          */
         Fixed,
         /** PIMHub LTDA: Fixed, but the read-only files in it can be deleted or moved to another folder. */
@@ -190,6 +190,13 @@ namespace FileSystem {
 
     /** @brief What an ACL says that was set by setAclPermission(). */
     FileSystem::FolderPermissions OCSYNC_EXPORT aclPermission(const QString &path);
+
+    /**
+     * @brief PIMHub LTDA: lets this program move, replace or delete a Fixed file or folder, because the server did it.
+     *
+     * FixedFolders locks it again after the synchronization.
+     */
+    void OCSYNC_EXPORT unlockFixed(const QString &path);
 #endif
 
     enum class LockMode {

@@ -535,13 +535,6 @@ void PropagateLocalRename::start()
         };
 
         const auto folderPermissionsHandler = FileSystem::FilePermissionsRestore{existingFile, FileSystem::FolderPermissions::ReadWrite};
-#ifdef Q_OS_WIN
-        // PIMHub LTDA: only the server renames a fixed folder, as it does now. PropagateDirectory locks it again at the end.
-        if (const auto permissions = FileSystem::aclPermission(existingFile);
-            permissions == FileSystem::FolderPermissions::Fixed || permissions == FileSystem::FolderPermissions::FixedWithRemovableFiles) {
-            FileSystem::setAclPermission(existingFile, FileSystem::FolderPermissions::ReadWrite);
-        }
-#endif
 
         Q_EMIT propagator()->touchedFile(existingFile);
         Q_EMIT propagator()->touchedFile(targetFile);

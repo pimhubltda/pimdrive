@@ -236,6 +236,7 @@ bool FileSystem::rename(const QString &originFileName,
     bool success = false;
     QString error;
 #ifdef Q_OS_WIN
+    unlockFixed(originFileName);
     // Use the extended paths directly so Win32 does not normalize trailing periods or spaces.
     const auto originPath = longWinPath(originFileName);
     const auto destinationPath = longWinPath(destinationFileName);
@@ -975,6 +976,13 @@ FileSystem::FolderPermissions FileSystem::aclPermission(const QString &unsafePat
         return FolderPermissions::Fixed;
     }
     return denied & DELETE ? FolderPermissions::FixedWithRemovableFiles : FolderPermissions::ReadWrite;
+}
+
+void FileSystem::unlockFixed(const QString &path)
+{
+    if (const auto permissions = aclPermission(path); permissions == FolderPermissions::Fixed || permissions == FolderPermissions::FixedWithRemovableFiles) {
+        setAclPermission(path, FolderPermissions::ReadWrite);
+    }
 }
 
 bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions permissions)

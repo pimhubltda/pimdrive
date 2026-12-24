@@ -674,8 +674,8 @@ private:
     /// PIMHub LTDA: whether this run of the client already keeps the folder with the deleted files only online
     bool _isTrashFolderPrepared = false;
     std::unique_ptr<FixedFolders> _fixedFolders;
-    /** The folders that the synchronization changed. */
-    QSet<QString> _foldersToLock;
+    /** The folders and the files that the synchronization changed. */
+    QStringList _itemsToLock;
     QPointer<TrashFolder> _trashFolder;
     QPointer<OnlineFolderOpener> _onlineFolderOpener;
 
