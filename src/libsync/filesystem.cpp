@@ -830,6 +830,7 @@ bool FileSystem::uncheckedRenameReplace(const QString &originFileName, const QSt
     const auto originFileInfo = QFileInfo{originFileName};
     const auto originParentFolderPath = originFileInfo.dir().absolutePath();
     FilePermissionsRestore renameEnabler{originParentFolderPath, FileSystem::FolderPermissions::ReadWrite};
+    const auto parentUnlocker = FixedFolderUnlocker{originParentFolderPath};
     // You can not overwrite a read-only file on windows.
     if (!isWritable(destinationFileName)) {
         setFileReadOnly(destinationFileName, false);

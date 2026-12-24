@@ -2053,6 +2053,22 @@ private Q_SLOTS:
         QCOMPARE(permissions(u"Meus prompts"_s), FileSystem::FolderPermissions::ReadWrite);
         QCOMPARE(permissions(u"Cursos"_s), FileSystem::FolderPermissions::Fixed);
 
+        // What the user writes in a file of the server goes to a copy, and the file comes back.
+        addProcess(u"Processos/Carla"_s);
+        const auto others = u"Processos/Carla/Processo/Autos.txt"_s;
+        remote.insert(others, 64);
+        allow(others, u"G"_s);
+        QVERIFY(sync());
+        for (const auto &path : {u"Processos/Carla"_s, u"Processos/Carla/Processo"_s}) {
+            QVERIFY(run(u"dir "_s + native(path)));
+        }
+        QVERIFY(isFileFixed(others));
+        QVERIFY(run(u"echo x>>"_s + native(others)));
+        QVERIFY(sync());
+        QVERIFY(sync());
+        QCOMPARE(QFileInfo{fakeFolder.localPath() + others}.size(), 64);
+        QVERIFY(isFileFixed(others));
+
         // Disconnected: the folder belongs to the user.
         fixed.unlockAll();
         for (const auto &path : {QString{}, u"Processos"_s, u"Processos/Ana Souza"_s, u"Cursos"_s, u"Lixeira"_s}) {

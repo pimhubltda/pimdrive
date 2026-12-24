@@ -197,6 +197,24 @@ namespace FileSystem {
      * FixedFolders locks it again after the synchronization.
      */
     void OCSYNC_EXPORT unlockFixed(const QString &path);
+
+    /**
+     * @brief PIMHub LTDA: as long as it exists, this program can move and replace what is in a folder that is Fixed.
+     *
+     * The files that it just downloaded are among it: they are already read-only when it gives them their name, and Windows
+     * moves such a file only when the folder allows it.
+     */
+    class OCSYNC_EXPORT FixedFolderUnlocker
+    {
+    public:
+        explicit FixedFolderUnlocker(const QString &path);
+        ~FixedFolderUnlocker();
+        Q_DISABLE_COPY_MOVE(FixedFolderUnlocker)
+
+    private:
+        QString _path;
+        FolderPermissions _permissions;
+    };
 #endif
 
     enum class LockMode {
