@@ -62,6 +62,12 @@ void ask(TrashFolder *trash, const QStringList &names)
             s_trash->deleteForGood(s_names);
         }
     });
+    // Also when the window is closed without an answer.
+    QObject::connect(box, &QDialog::finished, trash, [trash, box, confirm] {
+        if (box->clickedButton() != confirm) {
+            trash->keep();
+        }
+    });
     box->show();
     box->raise();
     box->activateWindow();

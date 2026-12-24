@@ -45,8 +45,10 @@ produto da Nextcloud GmbH.
   sempre só na nuvem. A sincronização nunca apaga nada dela: o Hub recusa, e o que some da pasta volta. Só um pedido da
   pessoa, com a confirmação, apaga de vez (`src/gui/trashfolder.*`; a pergunta fica em `trashquestion.*`): o botão direito
   (Restaurar e Excluir de vez) ou a tecla Delete. O arquivo que some da pasta com o programa aberto só gera a pergunta se
-  foi apagado: pelo número do arquivo no disco, o programa sabe se ele foi arrastado para outro lugar. Arrastar para fora
-  restaura onde a pessoa soltou; arrastar para dentro exclui.
+  foi apagado: pelo número do arquivo no disco, o programa sabe se ele foi arrastado para outro lugar. Até a resposta, a
+  sincronização espera; se outra mudança a fizer rodar antes, o arquivo volta e a pergunta continua (na 1.0.21 e na 1.0.22,
+  a sincronização de menos de meio segundo o trazia antes da pergunta, que não aparecia). O que sai da pasta porque foi
+  excluído de vez no site não gera pergunta. Arrastar para fora restaura onde a pessoa soltou; arrastar para dentro exclui.
 - **O que se arrasta do computador para o PIMDrive é copiado** (23/12/2026: "faça eles irem como cópia e não enviar o
   arquivo original"); entre as pastas do PIMDrive, continua movendo, e com o Shift a pessoa move. O Explorador pergunta à
   `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que ele carrega dentro dele: por isso, só a API do Windows,

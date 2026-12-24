@@ -772,10 +772,14 @@ void Folder::slotWatchedPathChanged(const QStringView &path, const ChangeReason 
         }
     }
     warnOnNewExcludedItem(record, relativePath);
-    noteRemovedFromTrashFolder(relativePath.toString(), record);
+    const auto willAsk = noteRemovedFromTrashFolder(relativePath.toString(), record);
 
     Q_EMIT watchedFileChangedExternally(path.toString());
 
+    // PIMHub LTDA: the synchronization would bring the file back before the user answers.
+    if (willAsk) {
+        return;
+    }
     if (openOnlineFolderOf(relativePath.toString())) {
         return;
     }
@@ -1494,6 +1498,10 @@ void Folder::slotTransmissionProgress(const ProgressInfo &pi)
 // a item is completed: count the errors and forward to the ProgressDispatcher
 void Folder::slotItemCompleted(const SyncFileItemPtr &item, ErrorCategory errorCategory)
 {
+    if (_trashFolder && !item->hasErrorStatus()) {
+        _trashFolder->noteSynchronized(*item);
+    }
+
     if (item->_instruction == CSYNC_INSTRUCTION_NONE || item->_instruction == CSYNC_INSTRUCTION_UPDATE_METADATA) {
         // We only care about the updates that deserve to be shown in the UI
         return;
@@ -1644,6 +1652,7 @@ TrashFolder *Folder::trashFolder()
         connect(_trashFolder, &TrashFolder::confirmationNeeded, this, [this](const QStringList &names) {
             TrashQuestion::ask(_trashFolder, names);
         });
+        connect(_trashFolder, &TrashFolder::nothingToAsk, this, &Folder::scheduleThisFolderAfterRemoval);
         connect(_trashFolder, &TrashFolder::finished, this, [this](const TrashFolder::Action action, const bool success, const QString &message) {
             TrashQuestion::showResult(action, success, message);
             // Also when it failed: what the user deleted in the folder comes back.
@@ -1695,13 +1704,14 @@ bool Folder::openOnlineFolderOf(const QString &relativePath)
     return true;
 }
 
-void Folder::noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record)
+bool Folder::noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record)
 {
     const auto name = TrashFolder::fileName(relativePath);
     const auto trash = name.isEmpty() ? nullptr : trashFolder();
-    if (trash && !record.isDirectory() && !FileSystem::fileExists(path() + relativePath)) {
-        trash->noteRemoved(name, record.isValid() ? record._inode : 0);
+    if (!trash || record.isDirectory() || FileSystem::fileExists(path() + relativePath)) {
+        return false;
     }
+    return trash->noteRemoved(name, record.isValid() ? record._inode : 0);
 }
 
 void Folder::slotAnnounceOnlineFolders(const SyncFileItemVector &items)

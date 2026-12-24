@@ -40,6 +40,7 @@ namespace
 {
 
 constexpr auto defaultDelay = 600ms;
+constexpr auto noticeOfSystem = 30s;
 constexpr auto endpoint = "/ocs/v2.php/apps/pimdrive/lixeira";
 constexpr auto maximumOfRequest = 200;
 
@@ -125,16 +126,56 @@ void TrashFolder::setMovedCheck(const std::function<bool(quint64)> &wasMoved)
     _movedCheck = wasMoved;
 }
 
-void TrashFolder::noteRemoved(const QString &name, const quint64 inode)
+bool TrashFolder::noteRemoved(const QString &name, const quint64 inode)
 {
-    const auto isKnown = std::any_of(_removed.cbegin(), _removed.cend(), [&name](const Removed &removed) {
+    const auto bySync = _removedBySync.constFind(name);
+    if (name.isEmpty() || (bySync != _removedBySync.cend() && !bySync->hasExpired())) {
+        return false;
+    }
+    const auto known = std::find_if(_removed.begin(), _removed.end(), [&name](const Removed &removed) {
         return removed.name == name;
     });
-    if (name.isEmpty() || isKnown) {
+    if (known != _removed.end()) {
+        known->cameBack = false;
+        _timer.start();
+        return true;
+    }
+    const auto removed = Removed{name, inode, _fileIds.value(name)};
+    if (wasMoved(removed)) {
+        return false;
+    }
+    _removed.append(removed);
+    _timer.start();
+    return true;
+}
+
+void TrashFolder::noteSynchronized(const SyncFileItem &item)
+{
+    if (item._direction != SyncFileItem::Down || !contains(item.destination())) {
         return;
     }
-    _removed.append({name, inode});
-    _timer.start();
+    const auto name = fileName(item.destination());
+    // Removed, or renamed: two deleted files with the same name get the date in it.
+    if (item._instruction == CSYNC_INSTRUCTION_REMOVE || item.destination() != item._file) {
+        _removedBySync.removeIf([](const QHash<QString, QDeadlineTimer>::iterator &entry) {
+            return entry.value().hasExpired();
+        });
+        _removedBySync.insert(fileName(item._file), QDeadlineTimer{noticeOfSystem});
+    }
+    if (item._instruction == CSYNC_INSTRUCTION_REMOVE) {
+        return;
+    }
+    _removedBySync.remove(name);
+    for (auto &removed : _removed) {
+        if (removed.name == name) {
+            removed.cameBack = true;
+        }
+    }
+}
+
+void TrashFolder::keep()
+{
+    Q_EMIT nothingToAsk();
 }
 
 void TrashFolder::askForRemoved()
@@ -142,22 +183,26 @@ void TrashFolder::askForRemoved()
     const auto removed = std::exchange(_removed, {});
     // The whole folder is gone: the synchronization brings it back.
     if (!QFileInfo(QString{_localPath + QLatin1String(folderName)}).isDir()) {
+        Q_EMIT nothingToAsk();
         return;
     }
 
     auto names = QStringList{};
     for (const auto &file : removed) {
-        // It is there again, or the user dragged it out: to another folder of the program, which restores it, or to
-        // somewhere else on the computer, which is a copy for the user.
-        if (FileSystem::fileExists(_localPath + QLatin1String(folderName) + QLatin1Char('/') + file.name) || wasMoved(file)) {
+        // It is there again and not because of the synchronization, or the user dragged it out: to another folder of the
+        // program, which restores it, or to somewhere else on the computer, which is a copy for the user.
+        const auto isThere = FileSystem::fileExists(_localPath + QLatin1String(folderName) + QLatin1Char('/') + file.name);
+        if ((isThere && !file.cameBack) || wasMoved(file)) {
             continue;
         }
         names.append(file.name);
     }
-    if (!names.isEmpty()) {
-        qCInfo(lcTrashFolder) << names.size() << "file(s) deleted by the user in the trash folder";
-        Q_EMIT confirmationNeeded(names);
+    if (names.isEmpty()) {
+        Q_EMIT nothingToAsk();
+        return;
     }
+    qCInfo(lcTrashFolder) << names.size() << "file(s) deleted by the user in the trash folder";
+    Q_EMIT confirmationNeeded(names);
 }
 
 void TrashFolder::rememberFiles()
@@ -196,7 +241,7 @@ bool TrashFolder::wasMoved(const Removed &removed) const
     // The journal keeps the 48 bits that number the file (csync_vio_local_stat), without the ones that tell it from the
     // files that had the same number before.
     constexpr auto numberOfFile = Q_UINT64_C(0x0000FFFFFFFFFFFF);
-    const auto fileId = _fileIds.value(removed.name);
+    const auto fileId = removed.fileId;
     if (fileId == 0 || (removed.inode != 0 && (fileId & numberOfFile) != removed.inode)) {
         return false;
     }

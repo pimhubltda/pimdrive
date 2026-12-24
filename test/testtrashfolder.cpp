@@ -30,6 +30,12 @@ bool write(const QString &path, const QByteArray &content)
     return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
 }
 
+void addDeletedFile(FakeFolder &fakeFolder, const QString &path)
+{
+    fakeFolder.remoteModifier().insert(path, 50);
+    fakeFolder.remoteModifier().find(path)->permissions = RemotePermissions::fromServerString(QLatin1String("GV"));
+}
+
 /** The server with two deleted files, with the permissions that the Hub gives. */
 void addDeletedFiles(FakeFolder &fakeFolder)
 {
@@ -108,6 +114,46 @@ private Q_SLOTS:
         QVERIFY(fakeFolder.syncOnce());
         QCOMPARE(fakeFolder.currentLocalState(), fakeFolder.currentRemoteState());
         QVERIFY(fakeFolder.currentRemoteState().find(u"Lixeira/RG & CPF.pdf"_s));
+    }
+
+    void asksAlsoWhenTheSynchronizationIsFaster()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{}};
+        addDeletedFiles(fakeFolder);
+        QVERIFY(fakeFolder.syncOnce());
+
+        auto trash = TrashFolder{fakeFolder.account(), fakeFolder.localPath(), u"/"_s};
+        trash.setDelay(1500);
+        connect(&fakeFolder.syncEngine(), &SyncEngine::itemCompleted, &trash, [&trash](const SyncFileItemPtr &item) {
+            trash.noteSynchronized(*item);
+        });
+        auto asked = QSignalSpy{&trash, &TrashFolder::confirmationNeeded};
+
+        // The user deletes it, and it is back before the question.
+        const auto path = QString{fakeFolder.localPath() + u"Lixeira/Contrato.pdf"_s};
+        fakeFolder.localModifier().remove(u"Lixeira/Contrato.pdf"_s);
+        QVERIFY(trash.noteRemoved(u"Contrato.pdf"_s, 0));
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(QFile::exists(path));
+        QVERIFY(asked.isEmpty());
+        QVERIFY(asked.wait());
+        QCOMPARE(asked.first().first().toStringList(), QStringList{u"Contrato.pdf"_s});
+
+        // Deleted for good somewhere else: it disappears from the computer, and there is nothing to ask.
+        asked.clear();
+        fakeFolder.remoteModifier().remove(u"Lixeira/Contrato.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!QFile::exists(path));
+        QVERIFY(!trash.noteRemoved(u"Contrato.pdf"_s, 0));
+
+        // Another file with the same name goes to the trash folder, and the user deletes it.
+        addDeletedFile(fakeFolder, u"Lixeira/Contrato.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(QFile::exists(path));
+        fakeFolder.localModifier().remove(u"Lixeira/Contrato.pdf"_s);
+        QVERIFY(trash.noteRemoved(u"Contrato.pdf"_s, 0));
+        QVERIFY(asked.wait());
+        QCOMPARE(asked.first().first().toStringList(), QStringList{u"Contrato.pdf"_s});
     }
 
     void draggingMovesInBothDirections()
@@ -230,22 +276,32 @@ private Q_SLOTS:
             return inode == 7;
         });
         auto asked = QSignalSpy{&trash, &TrashFolder::confirmationNeeded};
-        trash.noteRemoved(u"a.pdf"_s, 5);
-        trash.noteRemoved(u"a.pdf"_s, 5);
-        trash.noteRemoved(u"b.pdf"_s, 0);
-        trash.noteRemoved(u"arrastado.pdf"_s, 7);
-        trash.noteRemoved(u"fica.pdf"_s, 6);
+        auto nothing = QSignalSpy{&trash, &TrashFolder::nothingToAsk};
+        QVERIFY(trash.noteRemoved(u"a.pdf"_s, 5));
+        QVERIFY(trash.noteRemoved(u"a.pdf"_s, 5));
+        QVERIFY(trash.noteRemoved(u"b.pdf"_s, 0));
+        QVERIFY(!trash.noteRemoved(u"arrastado.pdf"_s, 7));
+        QVERIFY(trash.noteRemoved(u"fica.pdf"_s, 6));
         QVERIFY(asked.wait());
         QCOMPARE(asked.size(), 1);
         QCOMPARE(asked.first().first().toStringList(), (QStringList{u"a.pdf"_s, u"b.pdf"_s}));
+        QVERIFY(nothing.isEmpty());
 
-        // Dragged out, or the whole folder disappeared: no question.
+        // It is there again, dragged out, or the whole folder disappeared: no question, and the synchronization goes on.
         asked.clear();
-        trash.noteRemoved(u"arrastado.pdf"_s, 7);
+        QVERIFY(trash.noteRemoved(u"fica.pdf"_s, 6));
+        QVERIFY(nothing.wait());
+        QVERIFY(!trash.noteRemoved(u"arrastado.pdf"_s, 7));
         QVERIFY(!asked.wait(300));
-        trash.noteRemoved(u"a.pdf"_s, 5);
+        QVERIFY(trash.noteRemoved(u"a.pdf"_s, 5));
         QVERIFY(QDir(directory.filePath(u"Lixeira"_s)).removeRecursively());
-        QVERIFY(!asked.wait(300));
+        QVERIFY(nothing.wait());
+        QCOMPARE(nothing.size(), 2);
+        QVERIFY(asked.isEmpty());
+
+        // The user gave up: the file can come back.
+        trash.keep();
+        QCOMPARE(nothing.size(), 3);
     }
 
 #ifdef Q_OS_WIN

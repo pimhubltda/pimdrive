@@ -7,7 +7,9 @@
 
 #include "accountfwd.h"
 #include "common/constants.h"
+#include "syncfileitem.h"
 
+#include <QDeadlineTimer>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -80,8 +82,21 @@ public:
      * The user may have deleted it, or dragged it to another folder. The files that were deleted together are asked for
      * together.
      * @param inode Its file ID in the journal. 0 when it is not known.
+     * @return Whether the user will be asked. Until then a synchronization would only bring the file back: what comes
+     * next is confirmationNeeded() or nothingToAsk().
      */
-    void noteRemoved(const QString &name, quint64 inode);
+    bool noteRemoved(const QString &name, quint64 inode);
+
+    /**
+     * @brief The synchronization changed something, to tell it from what the user does in the folder.
+     *
+     * A file that it removes was deleted for good somewhere else: no question. A file that it brings back before the
+     * question is still one that the user deleted.
+     */
+    void noteSynchronized(const SyncFileItem &item);
+
+    /** @brief The user does not want to delete the files, or the question was closed. */
+    void keep();
 
     /** @brief How long to wait for more files. */
     void setDelay(int milliseconds);
@@ -93,6 +108,9 @@ Q_SIGNALS:
     /** @brief The user deleted these files in the folder: @p deleteForGood after the user confirms it. */
     void confirmationNeeded(const QStringList &names);
 
+    /** @brief What disappeared from the folder on the computer, if it was not moved, can come back. */
+    void nothingToAsk();
+
     /** @brief The server answered. The synchronization shows the result. */
     void finished(OCC::TrashFolder::Action action, bool success, const QString &message);
 
@@ -101,6 +119,9 @@ private:
     {
         QString name;
         quint64 inode = 0;
+        /** How the system identified it. The file that the synchronization brings back is another one. */
+        quint64 fileId = 0;
+        bool cameBack = false;
     };
 
     void askForRemoved();
@@ -113,6 +134,8 @@ private:
     QString _remotePath;
     QList<Removed> _removed;
     QHash<QString, quint64> _fileIds;
+    /** What the synchronization removed, until the notice of the system about it arrives. */
+    QHash<QString, QDeadlineTimer> _removedBySync;
     QTimer _timer;
     std::function<bool(quint64)> _movedCheck;
 };

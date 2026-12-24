@@ -1805,10 +1805,24 @@ private Q_SLOTS:
         // Deleted in the folder: the server keeps it, and it comes back, still only online.
         QVERIFY(run(u"del /f /a "_s + native(u"Lixeira/1.txt"_s)));
         QVERIFY(!QFile::exists(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+        auto asked = QSignalSpy{&trash, &TrashFolder::confirmationNeeded};
+        connect(&fakeFolder.syncEngine(), &SyncEngine::itemCompleted, &trash, [&trash](const SyncFileItemPtr &item) {
+            trash.noteSynchronized(*item);
+        });
+        trash.setDelay(2000);
+        QVERIFY(trash.noteRemoved(u"1.txt"_s, record._inode));
         QVERIFY(fakeFolder.syncOnce());
         QVERIFY(fakeFolder.currentRemoteState().find(u"Lixeira/1.txt"_s));
         QVERIFY(QFile::exists(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
         QVERIFY(vfs->isDehydratedPlaceholder(fakeFolder.localPath() + u"Lixeira/1.txt"_s));
+
+        // The program asks about it all the same: the synchronization was faster than the question.
+        trash.rememberFiles();
+        QVERIFY(asked.isEmpty());
+        QVERIFY(asked.wait());
+        QCOMPARE(asked.first().first().toStringList(), QStringList{u"1.txt"_s});
+        asked.clear();
+        trash.setDelay(50);
 
         // Dragged out of the folder, to one that was never opened: the server moves it (Folder::openOnlineFolderOf).
         const auto target = QString{fakeFolder.localPath() + u"Processos"_s};
@@ -1819,7 +1833,6 @@ private Q_SLOTS:
         QVERIFY(run(u"move "_s + native(u"Lixeira/2.txt"_s) + u" "_s + native(u"Processos"_s)));
         QVERIFY(vfs->isFolderOnlyOnline(target));
         // The program does not ask whether to delete it for good.
-        auto asked = QSignalSpy{&trash, &TrashFolder::confirmationNeeded};
         trash.noteRemoved(u"2.txt"_s, record._inode);
         QVERIFY(!asked.wait(500));
         auto opener = OnlineFolderOpener{};

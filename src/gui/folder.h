@@ -524,7 +524,7 @@ private Q_SLOTS:
     void startSelfTimer(bool wasRemoved);
     void slotSelfTimer();
 
-    void noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record);
+    bool noteRemovedFromTrashFolder(const QString &relativePath, const SyncJournalFileRecord &record);
 
     /** Adds this folder to the list of scheduled folders in the
      *  FolderMan.
