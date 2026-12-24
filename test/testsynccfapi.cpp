@@ -1967,7 +1967,7 @@ private Q_SLOTS:
         QVERIFY(run(u"move "_s + native(u"Lixeira/Antigo.txt"_s) + u" "_s + native(u"Processos/Ana/Processo"_s)));
         QVERIFY(sync());
         QVERIFY(sync());
-        const auto state = fakeFolder.currentRemoteState();
+        auto state = fakeFolder.currentRemoteState();
         QVERIFY(state.find(u"Processos/Ana/Processo/Novo.txt"_s));
         QVERIFY(state.find(u"Processos/Ana/Provas"_s));
         QVERIFY(state.find(u"Processos/Ana/Nossa"_s));
