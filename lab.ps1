@@ -49,25 +49,48 @@ function Tree($base) {
   'x' | Set-Content "$base\fora.txt"
 }
 function Show($base) { (Get-ChildItem $base -Recurse | ForEach-Object { $_.FullName.Substring($base.Length + 1) }) -join ' | ' }
+
+$logon = (whoami /logonid | Out-String).Trim()
+Write-Output "undo=logon $logon"
+$sid = if ($logon -match '^S-1-5-5-') { New-Object System.Security.Principal.SecurityIdentifier $logon } else { $users }
+function DenyLogon($path, $rights) {
+  $acl = Get-Acl $path
+  $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sid, $rights, 'None', 'None', 'Deny')))
+  Set-Acl $path $acl
+}
 $b = 'C:\lab'
+$raiz = "$b\PIMDrive"
+function Arvore {
+  if (Test-Path $b) { icacls $b /reset /T /C /Q | Out-Null; cmd /c "rd /s /q $b" }
+  New-Item -ItemType Directory "$raiz\Processos\Cliente\Processo 1\Provas" -Force | Out-Null
+  New-Item -ItemType Directory "$raiz\Processos\Cliente\Documentos" -Force | Out-Null
+  New-Item -ItemType Directory "$raiz\Lixeira" -Force | Out-Null
+  New-Item -ItemType Directory "$raiz\Minha" -Force | Out-Null
+  foreach ($f in 'Processos\Cliente\a.pdf', 'Processos\Cliente\Processo 1\b.pdf', 'Processos\Cliente\Processo 1\Provas\c.pdf', 'Lixeira\l.pdf', 'Minha\m.pdf', 'solto.pdf', 'Processos\Cliente\lido.pdf') { 'x' | Set-Content "$raiz\$f" }
+  Deny "$raiz\Processos\Cliente\lido.pdf" 'Delete, WriteData, AppendData, WriteExtendedAttributes'
+  Deny "$raiz\Lixeira\l.pdf" 'Delete, WriteData, AppendData, WriteExtendedAttributes'
+}
+function Trancar($quais) {
+  if ($quais -ne 'sem a raiz') { DenyLogon $raiz 'DeleteSubdirectoriesAndFiles' }
+  DenyLogon "$raiz\Lixeira" 'Delete'
+  DenyLogon "$raiz\Processos\Cliente" 'Delete'
+  Deny "$raiz\Processos" 'DeleteSubdirectoriesAndFiles, Delete, WriteData, AppendData, WriteExtendedAttributes'
+}
 foreach ($undo in $true, $false) {
-  foreach ($caso in 'livre', 'so o pai', 'pai e cliente') {
-    foreach ($o in 'delete', 'rename', 'newdir', 'newdir-dentro', 'copyin', 'move', 'delete-arquivo', 'delete-processo') {
-      Tree $b
-      $p = "$b\Processos"; $c = "$p\Cliente"
-      if ($caso -ne 'livre') { Deny $p 'DeleteSubdirectoriesAndFiles, Delete, WriteData, AppendData, WriteExtendedAttributes' }
-      if ($caso -eq 'pai e cliente') { Deny $c 'Delete' }
-      $r = switch ($o) {
-        'delete' { [Op]::Run('delete', $c, '', $undo) }
-        'rename' { [Op]::Run('rename', $c, 'Outro', $undo) }
-        'newdir' { [Op]::Run('newdir', $p, 'Nova pasta', $undo) }
-        'newdir-dentro' { [Op]::Run('newdir', $c, 'Nova pasta', $undo) }
-        'copyin' { [Op]::Run('copyin', $p, "$b\fora.txt", $undo) }
-        'move' { [Op]::Run('move', $c, $b, $undo) }
-        'delete-arquivo' { [Op]::Run('delete', "$c\a.pdf", '', $undo) }
-        'delete-processo' { [Op]::Run('delete', "$c\Processo 1", '', $undo) }
-      }
-      Write-Output "[undo=$undo] [$caso] $o => $r :: $(Show $b)"
+  foreach ($caso in 'com a raiz', 'sem a raiz') {
+    foreach ($o in 'delete Processos', 'delete Processos\Cliente', 'delete Processos\Cliente\Documentos', 'delete Processos\Cliente\lido.pdf', 'delete Lixeira', 'delete Lixeira\l.pdf', 'delete Minha', 'delete solto.pdf', 'delete .', 'rename Processos', 'rename Lixeira', 'rename Minha', 'rename Processos\Cliente') {
+      Arvore; Trancar $caso
+      $q, $onde = $o -split ' ', 2
+      $alvo = if ($onde -eq '.') { $raiz } else { "$raiz\$onde" }
+      $r = [Op]::Run($q, $alvo, 'Outro', $undo)
+      $falta = @('Processos\Cliente\a.pdf', 'Processos\Cliente\Processo 1\b.pdf', 'Processos\Cliente\Processo 1\Provas\c.pdf', 'Processos\Cliente\lido.pdf', 'Processos\Cliente\Documentos', 'Lixeira\l.pdf', 'Minha\m.pdf', 'solto.pdf') | Where-Object { -not (Test-Path "$raiz\$_") }
+      Write-Output "undo=$undo [$caso] $o => $r :: sumiu: $($falta -join ', ')"
     }
   }
 }
+Arvore; Trancar 'com a raiz'
+Write-Output "undo=cmd rd: $(cmd /c "rd /s /q $raiz\Processos\Cliente 2>&1")"
+Write-Output "undo=ficou: $(Show $raiz)"
+Arvore; Trancar 'com a raiz'
+Write-Output "undo=ps: $(Remove-Item "$raiz\Processos\Cliente" -Recurse -Force 2>&1 | Select-Object -First 2)"
+Write-Output "undo=ficou: $(Show $raiz)"
