@@ -139,6 +139,30 @@ int wmain(int, wchar_t **argv) {
         filho(L"c \"" + r + L"\""); so(L"a chamada na raiz"); filho(L"c " + no); so(L"a chamada no no"); preso->Release(); so(L"o item solto");
         CoFreeUnusedLibraries(); so(L"bibliotecas soltas"); { IDropTarget *t = nullptr; std::thread([&] { OleInitialize(nullptr); wprintf(L"em outra linha (uma janela nova do Explorador): no %ls\n", olha(alvo(no))); OleUninitialize(); }).join(); }
         return 0; }
+    if (argv[1] && wstring(argv[1]) == L"mv") { BOOL k = MoveFileExW(argv[2], argv[3], 0); wprintf(L"    moveu %d (%lu)\n", k, k ? 0 : GetLastError()); return 0; }
+    if (argv[1] && wstring(argv[1]) == L"r") {          // o aviso da nuvem quando algo de fora entra
+        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labav", casa, MAX_PATH); wstring b = casa, fonte = b + L"\\fonte"; raiz = b + L"\\nuvem";
+        for (auto &d : {b, fonte, raiz, raiz + L"\\Processos", raiz + L"\\Processos\\Ana", fonte + L"\\pasta", fonte + L"\\pasta\\sub"}) CreateDirectoryW(d.c_str(), nullptr);
+        for (int k = 0; k < 12; ++k) grava(fonte + L"\\c" + std::to_wstring(k) + L".txt", "abc"); grava(fonte + L"\\pasta\\1.txt", "abc"); grava(fonte + L"\\pasta\\sub\\2.txt", "abc"); grava(raiz + L"\\dentro.txt", "abc");
+        CF_SYNC_REGISTRATION r = {}; r.StructSize = sizeof r; r.ProviderName = L"Lab"; r.ProviderVersion = L"1"; static const GUID g = {0x1b2c3d4e, 1, 2, {3, 4, 5, 6, 7, 8, 9, 11}}; r.ProviderId = g;
+        CF_SYNC_POLICIES sp = {}; sp.StructSize = sizeof sp; sp.Hydration.Primary = CF_HYDRATION_POLICY_FULL; sp.Population.Primary = CF_POPULATION_POLICY_ALWAYS_FULL; sp.InSync = CF_INSYNC_POLICY_PRESERVE_INSYNC_FOR_SYNC_ENGINE; sp.HardLink = CF_HARDLINK_POLICY_NONE;
+        wprintf(L"registro %08lx\n", CfRegisterSyncRoot(raiz.c_str(), &r, &sp, CF_REGISTER_FLAG_NONE));
+        CF_CALLBACK_REGISTRATION c[] = {
+            {CF_CALLBACK_TYPE_NOTIFY_RENAME, [](const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *p) {
+                wprintf(L"    <ANTES %ls -> %ls flags %x por %ls; o de origem existe=%d>\n", i->NormalizedPath, p->Rename.TargetPath, p->Rename.Flags, i->ProcessInfo ? i->ProcessInfo->ImagePath : L"?", PathFileExistsW((wstring(i->VolumeDosName ? i->VolumeDosName : L"") + i->NormalizedPath).c_str()));
+                CF_OPERATION_INFO o = {}; o.StructSize = sizeof o; o.Type = CF_OPERATION_TYPE_ACK_RENAME; o.ConnectionKey = i->ConnectionKey; o.TransferKey = i->TransferKey; o.RequestKey = i->RequestKey; CF_OPERATION_PARAMETERS q = {}; q.ParamSize = CF_SIZE_OF_OP_PARAM(AckRename); q.AckRename.CompletionStatus = 0; HRESULT h = CfExecute(&o, &q); if (FAILED(h)) wprintf(L"    <resposta %08lx>\n", h); }},
+            {CF_CALLBACK_TYPE_NOTIFY_RENAME_COMPLETION, [](const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *p) { wprintf(L"    <DEPOIS %ls veio de %ls flags %x por %ls>\n", i->NormalizedPath, p->RenameCompletion.SourcePath, p->RenameCompletion.Flags, i->ProcessInfo ? i->ProcessInfo->ImagePath : L"?"); }},
+            CF_CALLBACK_REGISTRATION_END};
+        CF_CONNECTION_KEY ck; wprintf(L"ligacao %08lx\n", CfConnectSyncRoot(raiz.c_str(), c, nullptr, CF_CONNECT_FLAG_REQUIRE_PROCESS_INFO | CF_CONNECT_FLAG_REQUIRE_FULL_FILE_PATH, &ck));
+        auto conv = [&](const wstring &p) { HANDLE h = CreateFileW(p.c_str(), GENERIC_READ | GENERIC_WRITE, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); wprintf(L"  marcador %ls %08lx\n", PathFindFileNameW(p.c_str()), CfConvertToPlaceholder(h, L"x", 4, CF_CONVERT_FLAG_MARK_IN_SYNC, nullptr, nullptr)); CloseHandle(h); };
+        auto filho = [&](const wstring &resto) { wstring cmd = wstring(L"\"") + argv[0] + L"\" " + resto; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0); if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } };
+        auto mv = [&](const wchar_t *q, const wstring &de, const wstring &para) { wprintf(L"%ls\n", q); filho(L"mv \"" + de + L"\" \"" + para + L"\""); Sleep(700); };
+        mv(L"1 de fora para a raiz, pasta comum", fonte + L"\\c0.txt", raiz + L"\\c0.txt"); mv(L"2 de fora para uma pasta comum dentro", fonte + L"\\c1.txt", raiz + L"\\Processos\\Ana\\c1.txt");
+        conv(raiz + L"\\Processos"); conv(raiz + L"\\Processos\\Ana");
+        mv(L"3 de fora para uma pasta marcador", fonte + L"\\c2.txt", raiz + L"\\Processos\\Ana\\c2.txt"); mv(L"4 uma pasta de fora", fonte + L"\\pasta", raiz + L"\\Processos\\Ana\\pasta");
+        mv(L"5 de dentro para dentro, comum", raiz + L"\\dentro.txt", raiz + L"\\Processos\\dentro.txt"); conv(raiz + L"\\Processos\\dentro.txt"); mv(L"6 de dentro para dentro, marcador", raiz + L"\\Processos\\dentro.txt", raiz + L"\\dentro.txt"); mv(L"7 de dentro para fora, marcador", raiz + L"\\dentro.txt", fonte + L"\\dentro.txt"); mv(L"8 de fora, o que ja foi marcador", fonte + L"\\dentro.txt", raiz + L"\\dentro.txt");
+        wprintf(L"9 o Explorador soltando\n"); ver(L"raiz", raiz, fonte + L"\\c3.txt", true); ver(L"Ana", raiz + L"\\Processos\\Ana", fonte + L"\\c4.txt", true); ver(L"Ana, pasta", raiz + L"\\Processos\\Ana", fonte, false);
+        CfDisconnectSyncRoot(ck); CfUnregisterSyncRoot(raiz.c_str()); return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
     for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);
