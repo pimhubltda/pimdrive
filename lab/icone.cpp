@@ -55,7 +55,7 @@ void Foto(const wchar_t *nome) { using namespace Gdiplus; static ULONG_PTR t = 0
 
 CF_CONNECTION_KEY chave;
 string Hex(long h) { char c[20]; sprintf_s(c, "%08lX", h); return c; }
-void CALLBACK Buscar(const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *) { static char dados[4096]; memset(dados, 'x', 4096); CF_OPERATION_INFO o = {sizeof(o)}; o.Type = CF_OPERATION_TYPE_TRANSFER_DATA; o.ConnectionKey = i->ConnectionKey; o.TransferKey = i->TransferKey; CF_OPERATION_PARAMETERS q = {}; q.ParamSize = CF_SIZE_OF_OP_PARAM(TransferData); q.TransferData.Buffer = dados; q.TransferData.Offset.QuadPart = 0; q.TransferData.Length = i->FileSize; long r = CfExecute(&o, &q); printf("     baixou %08lX\n", r); fflush(stdout); }
+void CALLBACK Buscar(const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *) { static char dados[4096]; memset(dados, 'x', 4096); CF_OPERATION_INFO o = {sizeof(o)}; o.Type = CF_OPERATION_TYPE_TRANSFER_DATA; o.ConnectionKey = i->ConnectionKey; o.TransferKey = i->TransferKey; CF_OPERATION_PARAMETERS q = {}; q.ParamSize = (ULONG)(FIELD_OFFSET(CF_OPERATION_PARAMETERS, TransferData) + sizeof(q.TransferData)); q.TransferData.Buffer = dados; q.TransferData.Offset.QuadPart = 0; q.TransferData.Length = i->FileSize; long r = CfExecute(&o, &q); printf("     baixou %08lX\n", r); fflush(stdout); }
 void Registrar() {
     wstring sid; { HANDLE t; OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t); BYTE b[200]; DWORD n; GetTokenInformation(t, TokenUser, b, 200, &n); LPWSTR s; ConvertSidToStringSidW(((TOKEN_USER *)b)->User.Sid, &s); sid = s; CloseHandle(t); }
     thread t([&] { winrt::init_apartment(); try {
