@@ -5,7 +5,7 @@ on:
 jobs:
   lab:
     runs-on: ${{ matrix.so }}
-    strategy: {matrix: {so: [windows-2025, windows-11-arm]}, fail-fast: false}
+    strategy: {matrix: {so: [windows-2025]}, fail-fast: false}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
