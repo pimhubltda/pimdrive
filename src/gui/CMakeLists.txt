@@ -467,6 +467,8 @@ IF( NOT APPLE )
         copyondrop.cpp
         fixedfolders.h
         fixedfolders.cpp
+        keptoriginals.h
+        keptoriginals.cpp
         onlinefolderopener.h
         onlinefolderopener.cpp
         trashfolder.h

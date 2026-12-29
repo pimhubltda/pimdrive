@@ -23,6 +23,7 @@
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
 #include "copyondrop.h"
+#include "keptoriginals.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "trashfolder.h"
@@ -1995,6 +1996,16 @@ void Folder::registerFolderWatcher()
         connect(_folderWatcher.data(), &FolderWatcher::lockedFilesFound, this, &Folder::slotLockedFilesFound);
     }
     connect(_folderWatcher.data(), &FolderWatcher::filesLockImposed, this, &Folder::slotFilesLockImposed, Qt::UniqueConnection);
+#ifdef Q_OS_WIN
+    _keptOriginals = std::make_unique<KeptOriginals>(path());
+    connect(_folderWatcher.data(), &FolderWatcher::pathChanged, _keptOriginals.get(), &KeptOriginals::check);
+    connect(_folderWatcher.data(), &FolderWatcher::lostChanges, _keptOriginals.get(), &KeptOriginals::check);
+    connect(_keptOriginals.get(), &KeptOriginals::failed, this, [](const QString &original) {
+        Logger::instance()->postGuiLog(Theme::instance()->appNameGUI(),
+                                       QStringLiteral("“%1” foi movido para o PIMDrive e não consegui deixar o original em “%2”. Copie-o de volta.")
+                                           .arg(QFileInfo{original}.fileName(), QFileInfo{QFileInfo{original}.path()}.fileName()));
+    });
+#endif
     _folderWatcher->init(path());
     _folderWatcher->startNotificatonTest(path() + QLatin1String(".nextcloudsync.log"));
     _folderWatcher->performSetPermissionsTest(path() + QLatin1String(".nextcloudpermissions.log"));
@@ -2007,6 +2018,7 @@ void Folder::disconnectFolderWatcher()
         return;
     }
     disconnect(_folderWatcher.data(), &FolderWatcher::pathChanged, nullptr, nullptr);
+    _keptOriginals.reset();
     disconnect(_folderWatcher.data(), &FolderWatcher::lostChanges, this, &Folder::slotNextSyncFullLocalDiscovery);
     disconnect(_folderWatcher.data(), &FolderWatcher::becameUnreliable, this, &Folder::slotWatcherUnreliable);
     if (_accountState->account()->capabilities().filesLockAvailable()) {

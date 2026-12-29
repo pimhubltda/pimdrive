@@ -60,16 +60,20 @@ produto da Nextcloud GmbH.
   Histórico de publicações, os Documentos assinados; o "Autos do processo" é da pessoa desde a v1147 do Hub: "Isso pode ser
   excluído, pois pode ser baixado novamente do tribunal"). O programa destranca só o que o próprio Hub renomeou, trocou ou excluiu
   (`FileSystem::unlockFixed`) e tranca de novo no fim da sincronização.
-- **O que se solta numa pasta do PIMDrive é copiado** (28/12/2026: "O arquivo que será colocado dentro do PIMDrive, seja em
-  qualquer pasta, deve ir como cópia"), também de uma pasta do PIMDrive para outra; com o Shift, ou com o Recortar, a pessoa
-  move. Cada pasta tem um `desktop.ini` escondido com `DefaultDropEffect=1` (`src/gui/copyondrop.*`), que a sincronização
-  ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima apareceriam com as setas). A pasta que está só
-  na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o arquivo ao mostrar a pasta, e isso a abre. A
-  Lixeira fica de fora: soltar nela é excluir. Da 1.0.20 à 1.0.24, quem fazia isso era a `PIMDriveExplorer.dll`, mas
-  o Windows 11 26H2 continuava movendo. O Explorador guarda o que leu do `desktop.ini` até ser reiniciado e continuava
-  movendo nas pastas que já tinha mostrado (a 1.0.25): depois de gravar, o programa chama a `SHGetSetFolderCustomSettings`,
-  a única coisa que o faz ler de novo, e uma chamada vale para todas as pastas. A janela que já estava na pasta PIMDrive da
-  lateral só muda quando a pessoa abre outra.
+- **O que a pessoa põe no PIMDrive é uma cópia** (28/12/2026: "O arquivo que será colocado dentro do PIMDrive, seja em
+  qualquer pasta, deve ir como cópia"). São duas partes:
+  - **O original volta ao lugar** (`src/gui/keptoriginals.*`): o Explorador move o que vem do mesmo disco; o programa lê no
+    diário do disco (USN) a pasta de onde o arquivo ou a pasta saiu e o copia de volta. Vale para o arrastar e para o Recortar,
+    em qualquer Windows, com o PIMDrive aberto. Nada é substituído na pasta de origem, e nada muda no PIMDrive. Ficam movidos: o
+    que vai para a Lixeira (soltar nela é excluir), o que já estava no PIMDrive e o que sai do AppData, das pastas temporárias e
+    da Lixeira do Windows. A API dos arquivos na nuvem não avisa do arquivo que não era dela, e os avisos do Explorador
+    (`SHChangeNotifyRegister`) vêm sem os nomes quando são muitos.
+  - **O Explorador já copia, nos Windows que leem a regra**: cada pasta tem um `desktop.ini` escondido com `DefaultDropEffect=1`
+    (`src/gui/copyondrop.*`), que a sincronização ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima
+    apareceriam com as setas). A pasta que está só na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o
+    arquivo ao mostrar a pasta, e isso a abre. A Lixeira fica de fora. O Windows 11 até a versão 25H2 copia; a 26H2 (26300.10251)
+    ignora a regra em qualquer pasta. O Explorador guarda o que leu do `desktop.ini` até ser reiniciado: depois de gravar, o
+    programa chama a `SHGetSetFolderCustomSettings`, a única coisa que o faz ler de novo, e uma chamada vale para todas as pastas.
 - **Os dois comandos da Lixeira** ficam na `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que o Explorador
   carrega dentro dele: por isso, só a API do Windows, sem o Qt. As classes são registradas pelo `AppxManifest.xml` do
   pacote; no MSI, fora do pacote, elas não aparecem.
