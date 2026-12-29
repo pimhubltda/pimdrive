@@ -10,6 +10,10 @@
 #include <string>
 #include <vector>
 #include <atlbase.h>
+#include <uiautomation.h>
+#include <thread>
+#include <atomic>
+#pragma comment(lib, "uiautomationcore.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "ole32.lib")
@@ -29,20 +33,25 @@ string Ordem(IFolderView2 *f) { string r; int n = 0; if (!f || FAILED(f->ItemCou
 string Colunas(IFolderView2 *f) { SORTCOLUMN c[4]; int n = 0; f->GetSortColumnCount(&n); if (FAILED(f->GetSortColumns(c, min(n, 4)))) return "?"; string r; for (int i = 0; i < min(n, 4); i++) { LPWSTR s; if (SUCCEEDED(PSGetNameFromPropertyKey(c[i].propkey, &s))) { char b[200]; WideCharToMultiByte(CP_UTF8, 0, s, -1, b, 200, 0, 0); r += string(b) + (c[i].direction > 0 ? "+ " : "- "); CoTaskMemFree(s); } } return r; }
 bool Escreve(const wstring &p) { HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0); if (h == INVALID_HANDLE_VALUE) return false; DWORD n; WriteFile(h, "abc", 3, &n, 0); CloseHandle(h); return true; }
 void Move(const wstring &de, const wstring &para) { CComPtr<IFileOperation> o; o.CoCreateInstance(CLSID_FileOperation); o->SetOperationFlags(FOF_NO_UI); CComPtr<IShellItem> a, b; SHCreateItemFromParsingName(de.c_str(), 0, IID_PPV_ARGS(&a)); SHCreateItemFromParsingName(para.c_str(), 0, IID_PPV_ARGS(&b)); o->MoveItem(a, b, 0, 0); o->PerformOperations(); }
+
+HWND Janela(const wstring &pasta) { CComPtr<IShellWindows> w; w.CoCreateInstance(CLSID_ShellWindows); long n = 0; w->get_Count(&n); for (long i = 0; i < n; i++) { CComPtr<IDispatch> d; w->Item(CComVariant(i), &d); CComQIPtr<IWebBrowser2> b(d); CComQIPtr<IServiceProvider> s(d); if (!b || !s) continue; CComPtr<IShellBrowser> sb; if (FAILED(s->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&sb)))) continue; CComPtr<IShellView> v; if (FAILED(sb->QueryActiveShellView(&v))) continue; CComQIPtr<IFolderView2> f(v); CComPtr<IShellItem> it; if (!f || FAILED(f->GetFolder(IID_PPV_ARGS(&it)))) continue; LPWSTR p; if (FAILED(it->GetDisplayName(SIGDN_FILESYSPATH, &p))) continue; bool e = !_wcsicmp(p, pasta.c_str()); CoTaskMemFree(p); if (e) { SHANDLE_PTR h = 0; b->get_HWND(&h); return (HWND)h; } } return nullptr; }
+CComPtr<IUIAutomation> uia;
+bool Achar(HWND j, const wchar_t *nome, POINT &c) { CComPtr<IUIAutomationElement> r, e; if (FAILED(uia->ElementFromHandle(j, &r)) || !r) return false; CComPtr<IUIAutomationCondition> k, t, q; uia->CreatePropertyCondition(UIA_NamePropertyId, CComVariant(nome), &k); uia->CreatePropertyCondition(UIA_ControlTypePropertyId, CComVariant((long)UIA_ListItemControlTypeId), &t); uia->CreateAndCondition(k, t, &q); if (FAILED(r->FindFirst(TreeScope_Descendants, q, &e)) || !e) return false; RECT x; e->get_CurrentBoundingRectangle(&x); c = {x.left + min(60L, (x.right - x.left) / 2), (x.top + x.bottom) / 2}; return true; }
+void Rato(LONG x, LONG y, DWORD m) { INPUT i = {}; i.type = INPUT_MOUSE; i.mi.dx = MulDiv(x, 65535, GetSystemMetrics(SM_CXSCREEN) - 1); i.mi.dy = MulDiv(y, 65535, GetSystemMetrics(SM_CYSCREEN) - 1); i.mi.dwFlags = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE | m; SendInput(1, &i, sizeof(i)); Sleep(25); }
 int wmain(int, wchar_t **a) {
-    CoInitializeEx(0, COINIT_APARTMENTTHREADED); raiz = a[1]; fora = a[2]; DWORD s = 0; ProcessIdToSessionId(GetCurrentProcessId(), &s); printf("sessao %lu, janela do shell %p\n", s, (void *)GetShellWindow());
-    CComPtr<IShellView> v; CComPtr<IFolderView2> f; for (int i = 0; i < 60 && !f; i++) { Sleep(500); f = Vista(raiz, &v); } if (!f) { printf("a janela da pasta nao apareceu\n"); return 1; }
-    Sleep(1500); printf("inicio: %s| %s\n", Ordem(f).c_str(), Colunas(f).c_str());
-    auto apos = [&](const char *r) { printf("%-46s %s\n", r, Ordem(f).c_str()); fflush(stdout); };
-    struct { int espera; bool pelo_tmp; } casos[] = {{0, true}, {0, false}, {50, true}, {200, true}, {600, true}, {2000, true}, {2000, false}};
-    for (auto &c : casos) {
-        Move(raiz + L"\\c.txt", fora); if (c.espera) Sleep(c.espera); string meio = Ordem(f);
-        if (c.pelo_tmp) { CopyFileW((fora + L"\\c.txt").c_str(), (raiz + L"\\~$x.tmp").c_str(), TRUE); MoveFileW((raiz + L"\\~$x.tmp").c_str(), (raiz + L"\\c.txt").c_str()); } else CopyFileW((fora + L"\\c.txt").c_str(), (raiz + L"\\c.txt").c_str(), TRUE);
-        SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, (raiz + L"\\c.txt").c_str(), 0); DeleteFileW((fora + L"\\c.txt").c_str());
-        char t[100]; sprintf_s(t, "volta em %d ms%s", c.espera, c.pelo_tmp ? ", pelo provisorio" : ", direto"); printf("  antes de voltar: %s\n", meio.c_str()); Sleep(300); apos((string(t) + ", 0,3 s").c_str()); Sleep(2500); apos((string(t) + ", 3 s").c_str());
-        SORTCOLUMN k[4]; int n = 0; f->GetSortColumnCount(&n); n = min(n, 4); HRESULT h = f->GetSortColumns(k, n), h2 = f->SetSortColumns(k, n); Sleep(500); printf("   as mesmas colunas %08lX %08lX\n", h, h2); apos("   depois de SetSortColumns");
-        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, raiz.c_str(), 0); Sleep(1200); apos("   depois de UPDATEDIR");
-        h = v->Refresh(); Sleep(1200); printf("   Refresh %08lX\n", h); apos("   depois de Refresh");
+    CoInitializeEx(0, COINIT_APARTMENTTHREADED); SetProcessDPIAware(); uia.CoCreateInstance(CLSID_CUIAutomation); raiz = a[1]; fora = a[2];
+    CComPtr<IFolderView2> f; for (int i = 0; i < 60 && !f; i++) { Sleep(500); f = Vista(raiz); } if (!f) { printf("a janela da pasta nao apareceu\n"); return 1; }
+    HWND j1 = Janela(raiz), j2 = Janela(fora); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); printf("tela %dx%d janelas %p %p\n", w, h, (void *)j1, (void *)j2); if (!j1 || !j2) return 1;
+    ShowWindow(j1, SW_RESTORE); ShowWindow(j2, SW_RESTORE); SetWindowPos(j1, HWND_TOPMOST, 0, 0, w / 2, h - 60, 0); SetWindowPos(j2, HWND_TOPMOST, w / 2, 0, w / 2, h - 60, 0); Sleep(2000);
+    printf("inicio: %s| %s\n", Ordem(f).c_str(), Colunas(f).c_str());
+    for (int espera : {0, 0, 60, 120, 200, 300, 450, 800}) {
+        POINT c; if (!Achar(j1, L"c.txt", c) && !Achar(j1, L"c", c)) { printf("nao achou o c.txt na janela\n"); return 1; }
+        RECT r; GetWindowRect(j2, &r); LONG x = (r.left * 2 + r.right * 3) / 5, y = (r.top + r.bottom * 3) / 4; wstring la = fora + L"\\c.txt", aqui = raiz + L"\\c.txt";
+        atomic<long long> chegou{0}, voltou{0}; thread t([&] { LARGE_INTEGER fr, u; QueryPerformanceFrequency(&fr); for (int i = 0; i < 6000; i++) { if (GetFileAttributesW(la.c_str()) != INVALID_FILE_ATTRIBUTES) { QueryPerformanceCounter(&u); chegou = u.QuadPart * 1000 / fr.QuadPart; break; } Sleep(1); } if (!chegou) return; if (espera) Sleep(espera); for (int k = 0; k < 100 && !voltou; k++) { if (GetFileAttributesW(aqui.c_str()) != INVALID_FILE_ATTRIBUTES) { voltou = -1; break; } if (CopyFileW(la.c_str(), (raiz + L"\\~$x.tmp").c_str(), TRUE) && MoveFileW((raiz + L"\\~$x.tmp").c_str(), aqui.c_str())) { SHChangeNotify(SHCNE_CREATE, SHCNF_PATHW, aqui.c_str(), 0); QueryPerformanceCounter(&u); voltou = u.QuadPart * 1000 / fr.QuadPart; } else { printf("  erro ao copiar %lu\n", GetLastError()); Sleep(10); } } });
+        Rato(c.x, c.y, 0); Rato(c.x, c.y, MOUSEEVENTF_LEFTDOWN); Sleep(100); for (int i = 1; i <= 25; i++) Rato(c.x + (x - c.x) * i / 25, c.y + (y - c.y) * i / 25, 0); Sleep(400); Rato(x, y, MOUSEEVENTF_LEFTUP);
+        string visto; ULONGLONG z = GetTickCount64(); while (GetTickCount64() - z < 3500) { string o = Ordem(f); if (visto.empty() || visto.size() < o.size() || visto.substr(visto.size() - o.size()) != o) { char b[40]; sprintf_s(b, "\n     +%4llu ms ", GetTickCount64() - z); visto += b + o; } Sleep(15); } t.join();
+        printf("volta %d ms depois (ao todo %lld ms):%s\n", espera, voltou.load() - chegou.load(), visto.c_str()); DeleteFileW(la.c_str());
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, raiz.c_str(), 0); Sleep(1200); printf("     com o UPDATEDIR: %s\n", Ordem(f).c_str()); fflush(stdout);
     }
     return 0;
 }
