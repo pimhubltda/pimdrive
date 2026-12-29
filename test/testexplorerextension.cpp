@@ -80,35 +80,6 @@ private:
         return SUCCEEDED(command->GetState(select(paths).Get(), TRUE, &state)) ? state : ECS_DISABLED;
     }
 
-    /** The item that Explorer carries out when these files are dropped on the folder. */
-    UINT defaultOfDrop(const QStringList &paths, const QString &folder) const
-    {
-        const auto handler = create<IShellExtInit>(EXPLORER_EXTENSION_DROP_CLASS_ID);
-        auto menuHandler = ComPtr<IContextMenu>{};
-        if (!handler || FAILED(handler.As(&menuHandler))) {
-            return 0;
-        }
-        auto data = ComPtr<IDataObject>{};
-        if (FAILED(select(paths)->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)))) {
-            return 0;
-        }
-        PIDLIST_ABSOLUTE target = nullptr;
-        if (FAILED(SHParseDisplayName(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(folder).utf16()), nullptr, &target, 0, nullptr))) {
-            return 0;
-        }
-        handler->Initialize(target, data.Get(), nullptr);
-        CoTaskMemFree(target);
-
-        const auto menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, 1, L"Copiar aqui");
-        AppendMenuW(menu, MF_STRING, 2, L"Mover para aqui");
-        SetMenuDefaultItem(menu, 2, FALSE);
-        menuHandler->QueryContextMenu(menu, 0, 10, 20, CMF_NORMAL);
-        const auto chosen = GetMenuDefaultItem(menu, FALSE, 0);
-        DestroyMenu(menu);
-        return chosen;
-    }
-
     static void connectToWindows(FakeFolder &folder)
     {
         folder.switchToVfs(QSharedPointer<Vfs>(createVfsFromPlugin(Vfs::WindowsCfApi).release()));
@@ -191,29 +162,6 @@ private Q_SLOTS:
         QCOMPARE(paths, files);
         socket->disconnectFromServer();
         QTest::qWait(200);
-    }
-
-    void whatComesFromTheComputerIsCopied()
-    {
-        auto fakeFolder = FakeFolder{FileInfo{}};
-        connectToWindows(fakeFolder);
-        addFiles(fakeFolder);
-        QVERIFY(fakeFolder.syncOnce());
-        const auto root = fakeFolder.localPath();
-        const auto outside = QTemporaryDir{};
-        QVERIFY(QDir(outside.path()).mkdir(u"Pasta"_s));
-        auto file = QFile{outside.filePath(u"Pasta/1.txt"_s)};
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.close();
-
-        const auto copy = 1U;
-        const auto move = 2U;
-        QCOMPARE(defaultOfDrop({file.fileName()}, root + u"Processos"_s), copy);
-        QCOMPARE(defaultOfDrop({outside.filePath(u"Pasta"_s)}, root + u"Processos"_s), copy);
-        QCOMPARE(defaultOfDrop({root + u"Processos/1.txt"_s}, root + u"Processos/Lixeira"_s), move);
-        QCOMPARE(defaultOfDrop({root + u"Processos/Lixeira"_s}, root + u"Lixeira"_s), move);
-        QCOMPARE(defaultOfDrop({file.fileName()}, outside.path()), move);
-        QCOMPARE(defaultOfDrop({root + u"Processos/1.txt"_s}, outside.path()), move);
     }
 };
 

@@ -22,6 +22,8 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
+#include "copyondrop.h"
+#include "keptoriginals.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "trashfolder.h"
@@ -603,8 +605,9 @@ void Folder::startVfs()
         return;
     }
 
-    // It belongs to the vfs before this one.
+    // They belong to the vfs before this one.
     _fixedFolders.reset();
+    _copyOnDrop.reset();
 
     const auto displayName = sidebarDisplayName();
     qCDebug(lcFolder) << "Display name for VFS folder will be:" << displayName;
@@ -633,6 +636,9 @@ void Folder::startVfs()
         QTimer::singleShot(0, this, [this, relativePath] {
             if (_fixedFolders) {
                 _fixedFolders->lockItemsIn(relativePath);
+            }
+            if (_copyOnDrop) {
+                _copyOnDrop->prepareWithFoldersIn(relativePath);
             }
         });
     });
@@ -1185,6 +1191,7 @@ void Folder::wipeForRemoval()
         _fixedFolders->unlockAll();
         _fixedFolders.reset();
     }
+    _copyOnDrop.reset();
 
     // Unregister the socket API so it does not keep the .sync_journal file open
     FolderMan::instance()->socketApi()->slotUnregisterPath(alias());
@@ -1687,6 +1694,8 @@ void Folder::lockFixedFolders()
     if (!_fixedFolders) {
         _fixedFolders = std::make_unique<FixedFolders>(path(), &_journal, _vfs.data());
         _fixedFolders->lockAll();
+        _copyOnDrop = std::make_unique<CopyOnDrop>(path(), &_journal, _vfs.data());
+        _copyOnDrop->prepareAll();
     } else {
         // A folder comes before what is in it.
         _itemsToLock.sort();
@@ -1694,6 +1703,7 @@ void Folder::lockFixedFolders()
         for (const auto &item : std::as_const(_itemsToLock)) {
             _fixedFolders->lock(item);
         }
+        _copyOnDrop->prepare(_itemsToLock);
     }
 #endif
     _itemsToLock.clear();
@@ -1986,6 +1996,16 @@ void Folder::registerFolderWatcher()
         connect(_folderWatcher.data(), &FolderWatcher::lockedFilesFound, this, &Folder::slotLockedFilesFound);
     }
     connect(_folderWatcher.data(), &FolderWatcher::filesLockImposed, this, &Folder::slotFilesLockImposed, Qt::UniqueConnection);
+#ifdef Q_OS_WIN
+    _keptOriginals = std::make_unique<KeptOriginals>(path());
+    connect(_folderWatcher.data(), &FolderWatcher::pathChanged, _keptOriginals.get(), &KeptOriginals::check);
+    connect(_folderWatcher.data(), &FolderWatcher::lostChanges, _keptOriginals.get(), &KeptOriginals::check);
+    connect(_keptOriginals.get(), &KeptOriginals::failed, this, [](const QString &original) {
+        Logger::instance()->postGuiLog(Theme::instance()->appNameGUI(),
+                                       QStringLiteral("“%1” foi movido para o PIMDrive e não consegui deixar o original em “%2”. Copie-o de volta.")
+                                           .arg(QFileInfo{original}.fileName(), QFileInfo{QFileInfo{original}.path()}.fileName()));
+    });
+#endif
     _folderWatcher->init(path());
     _folderWatcher->startNotificatonTest(path() + QLatin1String(".nextcloudsync.log"));
     _folderWatcher->performSetPermissionsTest(path() + QLatin1String(".nextcloudpermissions.log"));
@@ -1998,6 +2018,7 @@ void Folder::disconnectFolderWatcher()
         return;
     }
     disconnect(_folderWatcher.data(), &FolderWatcher::pathChanged, nullptr, nullptr);
+    _keptOriginals.reset();
     disconnect(_folderWatcher.data(), &FolderWatcher::lostChanges, this, &Folder::slotNextSyncFullLocalDiscovery);
     disconnect(_folderWatcher.data(), &FolderWatcher::becameUnreliable, this, &Folder::slotWatcherUnreliable);
     if (_accountState->account()->capabilities().filesLockAvailable()) {

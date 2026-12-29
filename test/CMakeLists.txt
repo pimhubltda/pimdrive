@@ -280,6 +280,7 @@ if (WIN32)
         ${CMAKE_BINARY_DIR}/src/libsync/vfs/cfapi
     )
 
+    nextcloud_add_test(KeptOriginals)
     nextcloud_add_test(SyncCfApi)
     target_link_libraries(SyncCfApiTest PRIVATE cldapi)
 	nextcloud_add_test(CfApiShellExtensionsIPC)

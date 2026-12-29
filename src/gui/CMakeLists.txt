@@ -463,8 +463,12 @@ IF( NOT APPLE )
         tray/recentfiles.cpp
         tray/onlinefoldernews.h
         tray/onlinefoldernews.cpp
+        copyondrop.h
+        copyondrop.cpp
         fixedfolders.h
         fixedfolders.cpp
+        keptoriginals.h
+        keptoriginals.cpp
         onlinefolderopener.h
         onlinefolderopener.cpp
         trashfolder.h

@@ -11,6 +11,7 @@
 
 #include "common/filesystembase.h"
 #include "common/vfs.h"
+#include "copyondrop.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "openfilemanager.h"
@@ -20,6 +21,13 @@
 #include "vfs/cfapi/cfapiwrapper.h"
 
 #include <QtTest>
+
+#include <qt_windows.h>
+
+#include <ole2.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
 
 using namespace Qt::StringLiterals;
 
@@ -1848,6 +1856,138 @@ private Q_SLOTS:
         QVERIFY(fakeFolder.syncOnce());
         QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/2.txt"_s));
         QVERIFY(!fakeFolder.currentRemoteState().find(u"Lixeira/2.txt"_s));
+    }
+
+    void testWhatIsDroppedIsCopied()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{}};
+        const auto vfs = setupVfs(fakeFolder);
+        auto &remote = fakeFolder.remoteModifier();
+        for (const auto &folder : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Laudos"_s, u"Processos/Bia"_s, u"Muitas"_s, u"Lixeira"_s}) {
+            remote.mkdir(folder);
+        }
+        for (auto number = 0; number <= CopyOnDrop::MaxOnlineFolders; ++number) {
+            remote.mkdir(u"Muitas/%1"_s.arg(number));
+        }
+        remote.insert(u"Processos/Ana/1.txt"_s, 64);
+        remote.insert(u"Processos/Ana/Laudos/1.txt"_s, 64);
+        QVERIFY(fakeFolder.syncOnce());
+
+        const auto absolute = [&fakeFolder](const QString &path) {
+            return QString{fakeFolder.localPath() + path};
+        };
+        const auto native = [&absolute](const QString &path) {
+            return QDir::toNativeSeparators(absolute(path)).toStdWString();
+        };
+        const auto isReady = [&](const QString &path) {
+            const auto attributes = GetFileAttributesW(native(path + u"/desktop.ini"_s).c_str());
+            return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_HIDDEN) && (attributes & FILE_ATTRIBUTE_SYSTEM)
+                && (GetFileAttributesW(native(path).c_str()) & FILE_ATTRIBUTE_SYSTEM);
+        };
+        const auto run = [](const QString &command) {
+            auto shell = QProcess{};
+            shell.setProgram(u"cmd.exe"_s);
+            shell.setNativeArguments(u"/c "_s + command);
+            auto finished = QSignalSpy{&shell, &QProcess::finished};
+            shell.start();
+            const auto success = finished.wait(60000);
+            QCoreApplication::processEvents();
+            return success;
+        };
+        const auto open = [&run, &absolute](const QString &path) {
+            return run(u"dir \"%1\""_s.arg(QDir::toNativeSeparators(absolute(path))));
+        };
+        for (const auto &folder : {u"Processos"_s, u"Processos/Ana"_s, u"Muitas"_s, u"Lixeira"_s}) {
+            QVERIFY(open(folder));
+            QVERIFY(!vfs->isFolderOnlyOnline(absolute(folder)));
+        }
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
+        const auto date = QFileInfo{absolute(u"Processos/Ana"_s)}.lastModified();
+
+        // What Explorer does.
+        const auto outside = QTemporaryDir{};
+        const auto source = QString{outside.path() + u"/Contrato.txt"_s};
+        const auto drop = [&](const QString &folder, const DWORD keys, const bool isOpen, const bool isReleased = true) {
+            auto file = QFile{source};
+            if (!file.open(QIODevice::WriteOnly) || file.write("x") != 1) {
+                return DWORD{0};
+            }
+            file.close();
+            Microsoft::WRL::ComPtr<IShellItem> sourceItem;
+            Microsoft::WRL::ComPtr<IShellItem> targetItem;
+            Microsoft::WRL::ComPtr<IDataObject> data;
+            Microsoft::WRL::ComPtr<IDropTarget> target;
+            auto result = SHCreateItemFromParsingName(QDir::toNativeSeparators(source).toStdWString().c_str(), nullptr, IID_PPV_ARGS(&sourceItem));
+            result = SUCCEEDED(result) ? sourceItem->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)) : result;
+            result = SUCCEEDED(result) ? SHCreateItemFromParsingName(native(folder).c_str(), nullptr, IID_PPV_ARGS(&targetItem)) : result;
+            if (SUCCEEDED(result) && isOpen) {
+                Microsoft::WRL::ComPtr<IShellFolder> shellFolder;
+                result = targetItem->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&shellFolder));
+                result = SUCCEEDED(result) ? shellFolder->CreateViewObject(GetDesktopWindow(), IID_PPV_ARGS(&target)) : result;
+            } else if (SUCCEEDED(result)) {
+                result = targetItem->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&target));
+            }
+            auto effect = DWORD{DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK};
+            if (FAILED(result) || FAILED(target->DragEnter(data.Get(), keys, POINTL{}, &effect))) {
+                return DWORD{0};
+            }
+            const auto shown = effect;
+            if (!isReleased) {
+                target->DragLeave();
+                return shown;
+            }
+            effect = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
+            target->Drop(data.Get(), keys & ~MK_LBUTTON, POINTL{}, &effect);
+            QTest::qWait(2000);
+            return shown;
+        };
+        // Explorer already showed the folders, and it moves.
+        QVERIFY(SUCCEEDED(OleInitialize(nullptr)));
+        for (const auto isOpen : {true, false}) {
+            QCOMPARE(drop(u"Processos/Ana"_s, MK_LBUTTON, isOpen, false), DWORD{DROPEFFECT_MOVE});
+        }
+
+        // What Folder does after the first synchronization.
+        auto copyOnDrop = CopyOnDrop{fakeFolder.localPath(), &fakeFolder.syncJournal(), vfs.data()};
+        copyOnDrop.prepareAll();
+        for (const auto &folder : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Laudos"_s, u"Processos/Bia"_s, u"Muitas"_s}) {
+            QVERIFY2(isReady(folder), qPrintable(folder));
+            QVERIFY2(vfs->isFolderInSync(absolute(folder)), qPrintable(folder));
+        }
+        // To look at many folders in Explorer does not open them, and to drop on the deleted files deletes.
+        QVERIFY(!isReady(u"Muitas/0"_s));
+        QVERIFY(!isReady(u"Lixeira"_s));
+        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
+        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Muitas/0"_s)));
+        QCOMPARE(QFileInfo{absolute(u"Processos/Ana"_s)}.lastModified(), date);
+        const auto desktopIni = vfs->pinState(u"Processos/Ana/desktop.ini"_s);
+        QVERIFY(!desktopIni || *desktopIni == PinState::Excluded);
+        copyOnDrop.prepareAll();
+        QVERIFY(isReady(u"Processos/Ana"_s));
+
+        // It never gets to the server.
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Ana/desktop.ini"_s));
+
+        for (const auto isOpen : {true, false}) {
+            QCOMPARE(drop(u"Processos/Ana"_s, MK_LBUTTON, isOpen), DWORD{DROPEFFECT_COPY});
+            QVERIFY(QFile::exists(source));
+            QVERIFY(QFile::exists(absolute(u"Processos/Ana/Contrato.txt"_s)));
+            QVERIFY(QFile::remove(absolute(u"Processos/Ana/Contrato.txt"_s)));
+        }
+        QCOMPARE(drop(u"Processos/Ana"_s, MK_LBUTTON | MK_SHIFT, true), DWORD{DROPEFFECT_MOVE});
+        QCOMPARE(drop(u"Lixeira"_s, MK_LBUTTON, true, false), DWORD{DROPEFFECT_MOVE});
+        OleUninitialize();
+
+        // The user opens the other folder, and the server removes the first one.
+        QVERIFY(open(u"Processos/Bia"_s));
+        QVERIFY(!vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
+        QVERIFY(isReady(u"Processos/Bia"_s));
+        QVERIFY(fakeFolder.syncOnce());
+        remote.remove(u"Processos/Ana"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!QFile::exists(absolute(u"Processos/Ana"_s)));
     }
 
     void testOnlyTheServerChangesTheFixedFolders_data()
