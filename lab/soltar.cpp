@@ -106,6 +106,19 @@ int wmain(int, wchar_t **argv) {
             if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
             estado(raiz + L"\\" + n); estado(raiz + L"\\" + n + L"\\desktop.ini");
         }
+        // o Desktop.ini comum, gravado pelo programa na pasta que continua so na nuvem: sem o SYSTEM e com ele
+        pastaNaNuvem(L"ini-comum", 0); pastaNaNuvem(L"ini-comum-sistema", 0); pastaNaNuvem(L"mae", 0);
+        ini(raiz + L"\\ini-comum", false); ini(raiz + L"\\ini-comum-sistema", true); comIni = false;
+        for (auto n : {L"ini-comum", L"ini-comum-sistema"}) {
+            estado(raiz + L"\\" + n);
+            wstring cmd = wstring(L"\"") + argv[0] + L"\" x \"" + raiz + L"\\" + n + L"\" \"" + b + L"\\fonte\\a6.txt\""; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0);
+            if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+            estado(raiz + L"\\" + n); estado(raiz + L"\\" + n + L"\\desktop.ini");
+            wstring dir = L"cmd /c dir /a /b \"" + raiz + L"\\" + n + L"\""; std::vector<wchar_t> m(dir.begin(), dir.end()); m.push_back(0);       // outro programa abre a pasta: ela se preenche?
+            if (CreateProcessW(nullptr, m.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+            estado(raiz + L"\\" + n); wprintf(L"  existe=%d criar de novo: ", PathFileExistsW((raiz + L"\\" + n + L"\\desktop.ini").c_str()));
+            HANDLE z = CreateFileW((raiz + L"\\" + n + L"\\desktop.ini").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr); wprintf(L"%lu\n", z == INVALID_HANDLE_VALUE ? GetLastError() : 0); if (z != INVALID_HANDLE_VALUE) CloseHandle(z);
+        }
         // o Desktop.ini gravado pelo programa numa pasta ja preenchida: ela continua "em dia"?
         wstring q = raiz + L"\\simples"; FILETIME antes, depois; HANDLE x = CreateFileW(q.c_str(), FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); GetFileTime(x, nullptr, nullptr, &antes); CloseHandle(x);
         DeleteFileW((q + L"\\desktop.ini").c_str()); estado(q); ini(q); estado(q); estado(q + L"\\desktop.ini"); estado(raiz);
