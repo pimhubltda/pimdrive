@@ -3,11 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-// What Explorer asks the client for besides the state of the files (shellext):
-// - the commands "Restaurar" and "Excluir de vez" of the files in the folder with the deleted files, which only pass the
-//   request on to the client (ShellExtensionsServer);
-// - what dragging from the computer to the synchronization folder does: it copies, and the original stays where it was.
-//   Dragging between two folders of the synchronization folder still moves.
+// What Explorer asks the client for besides the state of the files (shellext): the commands "Restaurar" and "Excluir de
+// vez" of the files in the folder with the deleted files, which only pass the request on to the client (ShellExtensionsServer).
 // The package of the Microsoft Store registers the classes (AppxManifest.xml in pimhubltda/pimhub-windows).
 
 #include "explorerextensionconfig.h"
@@ -16,7 +13,6 @@
 
 #include <cfapi.h>
 #include <objbase.h>
-#include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
@@ -32,10 +28,6 @@ namespace
 long s_objectsCount = 0;
 
 constexpr auto trashFolderName = L"Lixeira";
-
-// The items of the menu that Explorer builds for a drop.
-constexpr auto copyHereId = 1U;
-constexpr auto moveHereId = 2U;
 
 struct HandleCloser
 {
@@ -306,93 +298,6 @@ private:
     const char *_action;
 };
 
-/** Copies what is dragged into the synchronization folder from outside of it. */
-class DropHandler : public IShellExtInit, public IContextMenu
-{
-public:
-    DropHandler()
-    {
-        InterlockedIncrement(&s_objectsCount);
-    }
-    virtual ~DropHandler()
-    {
-        InterlockedDecrement(&s_objectsCount);
-    }
-
-    IFACEMETHODIMP QueryInterface(REFIID id, void **object) override
-    {
-        static const QITAB interfaces[] = {QITABENT(DropHandler, IShellExtInit), QITABENT(DropHandler, IContextMenu), {nullptr}};
-        return QISearch(this, interfaces, id, object);
-    }
-    IFACEMETHODIMP_(ULONG) AddRef() override
-    {
-        return InterlockedIncrement(&_references);
-    }
-    IFACEMETHODIMP_(ULONG) Release() override
-    {
-        const auto references = InterlockedDecrement(&_references);
-        if (references == 0) {
-            delete this;
-        }
-        return references;
-    }
-
-    IFACEMETHODIMP Initialize(PCIDLIST_ABSOLUTE folder, IDataObject *data, HKEY) override
-    try {
-        _isFromOutside = false;
-        auto target = std::vector<wchar_t>(32768);
-        if (!folder || !data || !SHGetPathFromIDListEx(folder, target.data(), static_cast<DWORD>(target.size()), GPFIDL_DEFAULT)) {
-            return S_OK;
-        }
-        const auto root = syncRootOf(target.data());
-        if (root == 0) {
-            return S_OK;
-        }
-        auto format = FORMATETC{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
-        auto medium = STGMEDIUM{};
-        if (FAILED(data->GetData(&format, &medium))) {
-            return S_OK;
-        }
-        const auto drop = static_cast<HDROP>(medium.hGlobal);
-        const auto count = DragQueryFileW(drop, 0xffffffff, nullptr, 0);
-        auto parent = std::wstring{};
-        for (auto index = UINT{0}; index < count && !_isFromOutside; ++index) {
-            auto path = std::wstring(DragQueryFileW(drop, index, nullptr, 0), L'\0');
-            DragQueryFileW(drop, index, path.data(), static_cast<UINT>(path.size() + 1));
-            // What is dragged together is nearly always in the same folder.
-            if (auto other = parentOf(path); index == 0 || other != parent) {
-                parent = std::move(other);
-                _isFromOutside = syncRootOf(parent.size() == 2 ? parent + L'\\' : parent) != root;
-            }
-        }
-        ReleaseStgMedium(&medium);
-        return S_OK;
-    } catch (const std::bad_alloc &) {
-        return E_OUTOFMEMORY;
-    }
-
-    IFACEMETHODIMP QueryContextMenu(HMENU menu, UINT, UINT, UINT, UINT) override
-    {
-        // With Shift, the user asks to move.
-        if (_isFromOutside && GetMenuDefaultItem(menu, FALSE, 0) == moveHereId && GetKeyState(VK_SHIFT) >= 0) {
-            SetMenuDefaultItem(menu, copyHereId, FALSE);
-        }
-        return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
-    }
-    IFACEMETHODIMP InvokeCommand(CMINVOKECOMMANDINFO *) override
-    {
-        return E_FAIL;
-    }
-    IFACEMETHODIMP GetCommandString(UINT_PTR, UINT, UINT *, CHAR *, UINT) override
-    {
-        return E_NOTIMPL;
-    }
-
-private:
-    long _references = 1;
-    bool _isFromOutside = false;
-};
-
 class ClassFactory : public IClassFactory
 {
 public:
@@ -483,8 +388,6 @@ STDAPI DllGetClassObject(REFCLSID classId, REFIID id, void **object)
         create = []() -> IUnknown * { return static_cast<IExplorerCommand *>(new (std::nothrow) TrashCommand(L"Restaurar", "restore")); };
     } else if (isClass(classId, L"{" EXPLORER_EXTENSION_DELETE_CLASS_ID L"}")) {
         create = []() -> IUnknown * { return static_cast<IExplorerCommand *>(new (std::nothrow) TrashCommand(L"Excluir de vez", "delete")); };
-    } else if (isClass(classId, L"{" EXPLORER_EXTENSION_DROP_CLASS_ID L"}")) {
-        create = []() -> IUnknown * { return static_cast<IShellExtInit *>(new (std::nothrow) DropHandler()); };
     } else {
         return CLASS_E_CLASSNOTAVAILABLE;
     }

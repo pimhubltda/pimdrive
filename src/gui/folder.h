@@ -38,6 +38,7 @@ class SyncRunFileLog;
 class FolderWatcher;
 class LocalDiscoveryTracker;
 class OnlineFolderOpener;
+class CopyOnDrop;
 class FixedFolders;
 class TrashFolder;
 
@@ -674,6 +675,7 @@ private:
     /// PIMHub LTDA: whether this run of the client already keeps the folder with the deleted files only online
     bool _isTrashFolderPrepared = false;
     std::unique_ptr<FixedFolders> _fixedFolders;
+    std::unique_ptr<CopyOnDrop> _copyOnDrop;
     /** The folders and the files that the synchronization changed. */
     QStringList _itemsToLock;
     QPointer<TrashFolder> _trashFolder;

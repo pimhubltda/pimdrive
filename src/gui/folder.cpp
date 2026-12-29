@@ -22,6 +22,7 @@
 #include "syncengine.h"
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
+#include "copyondrop.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "trashfolder.h"
@@ -603,8 +604,9 @@ void Folder::startVfs()
         return;
     }
 
-    // It belongs to the vfs before this one.
+    // They belong to the vfs before this one.
     _fixedFolders.reset();
+    _copyOnDrop.reset();
 
     const auto displayName = sidebarDisplayName();
     qCDebug(lcFolder) << "Display name for VFS folder will be:" << displayName;
@@ -633,6 +635,9 @@ void Folder::startVfs()
         QTimer::singleShot(0, this, [this, relativePath] {
             if (_fixedFolders) {
                 _fixedFolders->lockItemsIn(relativePath);
+            }
+            if (_copyOnDrop) {
+                _copyOnDrop->prepareWithFoldersIn(relativePath);
             }
         });
     });
@@ -1185,6 +1190,7 @@ void Folder::wipeForRemoval()
         _fixedFolders->unlockAll();
         _fixedFolders.reset();
     }
+    _copyOnDrop.reset();
 
     // Unregister the socket API so it does not keep the .sync_journal file open
     FolderMan::instance()->socketApi()->slotUnregisterPath(alias());
@@ -1687,12 +1693,15 @@ void Folder::lockFixedFolders()
     if (!_fixedFolders) {
         _fixedFolders = std::make_unique<FixedFolders>(path(), &_journal, _vfs.data());
         _fixedFolders->lockAll();
+        _copyOnDrop = std::make_unique<CopyOnDrop>(path(), &_journal, _vfs.data());
+        _copyOnDrop->prepareAll();
     } else {
         // A folder comes before what is in it.
         _itemsToLock.sort();
         _itemsToLock.removeDuplicates();
         for (const auto &item : std::as_const(_itemsToLock)) {
             _fixedFolders->lock(item);
+            _copyOnDrop->prepare(item);
         }
     }
 #endif

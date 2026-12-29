@@ -60,11 +60,16 @@ produto da Nextcloud GmbH.
   Histórico de publicações, os Documentos assinados; o "Autos do processo" é da pessoa desde a v1147 do Hub: "Isso pode ser
   excluído, pois pode ser baixado novamente do tribunal"). O programa destranca só o que o próprio Hub renomeou, trocou ou excluiu
   (`FileSystem::unlockFixed`) e tranca de novo no fim da sincronização.
-- **O que se arrasta do computador para o PIMDrive é copiado** (23/12/2026: "faça eles irem como cópia e não enviar o
-  arquivo original"); entre as pastas do PIMDrive, continua movendo, e com o Shift a pessoa move. O Explorador pergunta à
-  `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que ele carrega dentro dele: por isso, só a API do Windows,
-  sem o Qt. É a mesma biblioteca dos dois comandos da Lixeira. As três classes são registradas pelo `AppxManifest.xml` do
-  pacote; no MSI, fora do pacote, elas não aparecem. O arrastar precisa do Windows 11 (no 10, continua movendo).
+- **O que se solta numa pasta do PIMDrive é copiado** (28/12/2026: "O arquivo que será colocado dentro do PIMDrive, seja em
+  qualquer pasta, deve ir como cópia"), também de uma pasta do PIMDrive para outra; com o Shift, ou com o Recortar, a pessoa
+  move. Cada pasta tem um `desktop.ini` escondido com `DefaultDropEffect=1` (`src/gui/copyondrop.*`), que a sincronização
+  ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima apareceriam com as setas). A pasta que está só
+  na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o arquivo ao mostrar a pasta, e isso a abre. A
+  Lixeira fica de fora: soltar nela é excluir. Da 1.0.20 à 1.0.24, quem fazia isso era a `PIMDriveExplorer.dll`, mas
+  o Windows 11 26H2 continuava movendo.
+- **Os dois comandos da Lixeira** ficam na `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que o Explorador
+  carrega dentro dele: por isso, só a API do Windows, sem o Qt. As classes são registradas pelo `AppxManifest.xml` do
+  pacote; no MSI, fora do pacote, elas não aparecem.
 - **O arquivo solto numa pasta que está só na nuvem** (23/12/2026): o sincronizador não olha dentro dela. O arquivo ficava
   parado ali e, se foi movido, contava como apagado onde estava. Agora, antes de sincronizar, o programa abre a pasta
   (`src/gui/onlinefolderopener.*`): quem pede ao Windows é outro processo, porque o próprio programa é quem responde.
