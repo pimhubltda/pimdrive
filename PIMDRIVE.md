@@ -68,6 +68,8 @@ produto da Nextcloud GmbH.
     que vai para a Lixeira (soltar nela é excluir), o que já estava no PIMDrive e o que sai do AppData, das pastas temporárias e
     da Lixeira do Windows. A API dos arquivos na nuvem não avisa do arquivo que não era dela, e os avisos do Explorador
     (`SHChangeNotifyRegister`) vêm sem os nomes quando são muitos.
+    Na janela aberta, o que volta iria para o fim da lista: depois de devolver, o programa manda o Explorador ler a pasta de novo
+    (`SHCNE_UPDATEDIR`), e ele volta para a posição que a ordem da lista dá, sem mudar a seleção nem a rolagem (29/12/2026).
   - **O Explorador já copia, nos Windows que leem a regra**: cada pasta tem um `desktop.ini` escondido com `DefaultDropEffect=1`
     (`src/gui/copyondrop.*`), que a sincronização ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima
     apareceriam com as setas). A pasta que está só na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o

@@ -12,6 +12,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QLoggingCategory>
+#include <QSet>
 #include <QStandardPaths>
 #include <QUuid>
 
@@ -193,6 +194,17 @@ bool giveBack(const QString &from, const QString &original, BOOL &isStopped)
     }
     removeItem(unfinished);
     return false;
+}
+
+/**
+ * An open window puts what comes back at the end of the list, away from the place that the order gives it. Reading the folder again puts it
+ * there, and keeps what is selected and the part that the user sees.
+ */
+void readAgainInExplorer(const QSet<QString> &folders)
+{
+    for (const auto &folder : folders) {
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, raw(QDir::toNativeSeparators(folder)), nullptr);
+    }
 }
 
 }
@@ -435,6 +447,7 @@ void KeptOriginals::check()
 void KeptOriginals::read()
 {
     _pool.start([this] {
+        auto folders = QSet<QString>{};
         for (const auto &[path, original] : _journal->read()) {
             if (_journal->isStopped()) {
                 return;
@@ -442,6 +455,7 @@ void KeptOriginals::read()
             const auto success = giveBack(path, original, _journal->isStopped());
             if (success) {
                 qCInfo(lcKeptOriginals) << "Copied" << path << "back to" << original;
+                folders.insert(QFileInfo{original}.path());
             }
             QMetaObject::invokeMethod(
                 this,
@@ -454,6 +468,19 @@ void KeptOriginals::read()
                 },
                 Qt::QueuedConnection);
         }
+        if (folders.isEmpty()) {
+            return;
+        }
+        readAgainInExplorer(folders);
+        // Explorer takes the file that it moved out of the list a moment later, and then the one that came back can go with it.
+        QMetaObject::invokeMethod(
+            this,
+            [this, folders] {
+                QTimer::singleShot(700ms, this, [folders] {
+                    readAgainInExplorer(folders);
+                });
+            },
+            Qt::QueuedConnection);
     });
 }
 
