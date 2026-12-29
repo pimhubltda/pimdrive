@@ -82,26 +82,35 @@ int wmain(int, wchar_t **argv) {
             IShellItem2 *i2 = nullptr; f->QueryInterface(IID_PPV_ARGS(&i2)); IPropertyStore *ps = nullptr; if (i2) { i2->GetPropertyStore(GPS_BESTEFFORT, IID_PPV_ARGS(&ps)); if (ps) ps->Release(); i2->Release(); } wprintf(L"    propriedades\n");
             IShellItemImageFactory *g = nullptr; HBITMAP bm = nullptr; f->QueryInterface(IID_PPV_ARGS(&g)); if (g) { g->GetImage({96, 96}, SIIGBF_RESIZETOFIT, &bm); g->Release(); } wprintf(L"    miniatura\n"); }
         return 0; }
-    if (argv[1] && wstring(argv[1]) == L"n") {          // v1.0.26: a pasta registrada como o Explorador a mostra na lateral (o no do provedor) e a pasta comum
-        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labno", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
-        wstring r = b + L"\\raiz", fonte = b + L"\\fonte"; for (auto n : {r, r + L"\\com", r + L"\\sem", r + L"\\depois", fonte}) CreateDirectoryW(n.c_str(), nullptr);
-        for (int k = 0; k < 40; ++k) grava(fonte + L"\\b" + std::to_wstring(k) + L".txt", "x");
-        int k = 0; auto novo = [&] { return fonte + L"\\b" + std::to_wstring(k++) + L".txt"; };
+    if (argv[1] && wstring(argv[1]) == L"p") {          // outro programa grava o desktop.ini (o PIMDrive): "p pasta modo"
+        wstring p = argv[2]; int modo = _wtoi(argv[3]); FILETIME antes; HANDLE x = CreateFileW(p.c_str(), FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); GetFileTime(x, nullptr, nullptr, &antes); CloseHandle(x);
+        if (modo != 5) ini(p);
+        if (modo == 1) { SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, p.c_str(), nullptr); SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, p.c_str(), nullptr); }
+        if (modo == 2) SHChangeNotify(SHCNE_ATTRIBUTES, SHCNF_PATHW | SHCNF_FLUSH, p.c_str(), nullptr);
+        if (modo == 3) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+        if (modo == 4) { SHFOLDERCUSTOMSETTINGS f = {}; f.dwSize = sizeof f; f.dwMask = FCSM_INFOTIP; wchar_t t[] = L"PIMDrive"; f.pszInfoTip = t; HRESULT h = SHGetSetFolderCustomSettings(&f, p.c_str(), FCS_FORCEWRITE); wprintf(L"    SHGetSet %08lx\n", h); WritePrivateProfileStringW(L".ShellClassInfo", L"DefaultDropEffect", L"1", (p + L"\\desktop.ini").c_str()); }
+        if (modo == 6) { x = CreateFileW(p.c_str(), FILE_WRITE_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); SetFileTime(x, nullptr, nullptr, &antes); CloseHandle(x); }
+        return 0; }
+    if (argv[1] && wstring(argv[1]) == L"m") {          // v1.0.26: o que faz o Explorador ja aberto reparar no desktop.ini gravado por outro programa
+        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labno", casa, MAX_PATH); wstring b = casa, r = b + L"\\raiz", fonte = b + L"\\fonte"; CreateDirectoryW(b.c_str(), nullptr); CreateDirectoryW(r.c_str(), nullptr); CreateDirectoryW(fonte.c_str(), nullptr); grava(fonte + L"\\u.txt", "x");
         const wstring no = L"::{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}";
-        // o alvo criado antes do desktop.ini (a janela que ja estava aberta)
-        auto alvo = [](const wstring &p, bool janela) { IShellItem *i = nullptr; IDropTarget *t = nullptr; if (FAILED(SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&i)))) return t; if (!janela) i->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&t)); else { IShellFolder *f = nullptr; if (SUCCEEDED(i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)))) { f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); f->Release(); } } i->Release(); return t; };
-        auto olha = [&](IDropTarget *t, const wchar_t *r2) { if (!t) { wprintf(L"%ls: sem o alvo\n", r2); return; } IDataObject *d = dados(novo()); DWORD e = 7; POINTL p{10, 10}; t->DragEnter(d, MK_LBUTTON, p, &e); t->DragLeave(); wprintf(L"%ls: %ls\n", r2, nome(e)); d->Release(); };
-        IDropTarget *velha = alvo(r + L"\\depois", true), *velhaNo = alvo(no + L"\\depois", true), *velhaRaiz = alvo(no, true), *velhaRaizComum = alvo(r, true);
-        olha(velha, L"antes do ini, pasta, janela"); olha(velhaNo, L"antes do ini, pelo no, janela"); olha(velhaRaiz, L"antes do ini, o no, janela"); olha(velhaRaizComum, L"antes do ini, a raiz pelo caminho, janela");
-        ini(r); ini(r + L"\\com"); ini(r + L"\\depois");
-        olha(velha, L"depois do ini, pasta, a mesma janela"); olha(velhaNo, L"depois do ini, pelo no, a mesma janela"); olha(velhaRaiz, L"depois do ini, o no, a mesma janela"); olha(velhaRaizComum, L"depois do ini, a raiz pelo caminho, a mesma janela");
-        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, r.c_str(), nullptr); SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, (r + L"\\depois").c_str(), nullptr); bomba(1500);
-        olha(velha, L"depois do aviso, pasta, a mesma janela"); olha(velhaRaiz, L"depois do aviso, o no, a mesma janela");
-        olha(alvo(r + L"\\depois", true), L"janela nova, pasta"); olha(alvo(no + L"\\depois", true), L"janela nova, pelo no"); olha(alvo(no, true), L"janela nova, o no");
-        wprintf(L"== soltar\n");
-        ver(L"raiz pelo caminho", r, novo(), true); ver(L"com, pelo caminho", r + L"\\com", novo(), true); ver(L"sem, pelo caminho", r + L"\\sem", novo(), true);
-        ver(L"o no (a raiz na lateral)", no, novo(), true); ver(L"com, pelo no", no + L"\\com", novo(), true); ver(L"sem, pelo no", no + L"\\sem", novo(), true);
-        for (auto n : {r, no, r + L"\\com", no + L"\\com"}) { IShellItem *i = nullptr; if (SUCCEEDED(SHCreateItemFromParsingName(n.c_str(), nullptr, IID_PPV_ARGS(&i)))) { PWSTR c = nullptr; i->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &c); SFGAOF a = 0; i->GetAttributes(SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_DROPTARGET | SFGAO_STORAGEANCESTOR, &a); wprintf(L"  %ls -> %ls atributos %08lx\n", n.c_str(), c, a); i->Release(); } }
+        auto alvo = [](const wstring &p) { IShellItem *i = nullptr; IDropTarget *t = nullptr; if (FAILED(SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&i)))) return t; IShellFolder *f = nullptr; if (SUCCEEDED(i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)))) { f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); f->Release(); } i->Release(); return t; };
+        auto olha = [&](IDropTarget *t) -> const wchar_t * { if (!t) return L"sem alvo"; IDataObject *d = dados(fonte + L"\\u.txt"); DWORD e = 7; POINTL p{10, 10}; t->DragEnter(d, MK_LBUTTON, p, &e); t->DragLeave(); d->Release(); return nome(e); };
+        auto filho = [&](const wstring &resto) { wstring cmd = wstring(L"\"") + argv[0] + L"\" " + resto; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0); if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } };
+        const wchar_t *modos[] = {L"so grava", L"UPDATEITEM+UPDATEDIR", L"ATTRIBUTES", L"ASSOCCHANGED", L"SHGetSetFolderCustomSettings", L"nada (sem ini)", L"grava e devolve a data"};
+        for (int m = 0; m < 7; ++m) {
+            wstring p = r + L"\\m" + std::to_wstring(m), q = no + L"\\m" + std::to_wstring(m); CreateDirectoryW(p.c_str(), nullptr); bomba(300);
+            IDropTarget *aberta = alvo(p); wprintf(L"%ls: antes %ls", modos[m], olha(aberta));
+            filho(L"p \"" + p + L"\" " + std::to_wstring(m));
+            wprintf(L" | logo depois, mesma janela %ls, janela nova %ls", olha(aberta), olha(alvo(p)));
+            bomba(3000); wprintf(L" | 3 s: mesma %ls, nova %ls, pelo no %ls", olha(aberta), olha(alvo(p)), olha(alvo(q)));
+            bomba(12000); wprintf(L" | 15 s: mesma %ls, nova %ls\n", olha(aberta), olha(alvo(p)));
+            filho(L"x \"" + p + L"\" \"" + fonte + L"\\u.txt\"");
+        }
+        wprintf(L"== a raiz\n"); IDropTarget *aberta = alvo(r), *abertaNo = alvo(no); wprintf(L"antes: caminho %ls, no %ls\n", olha(aberta), olha(abertaNo));
+        filho(L"p \"" + r + L"\" 0"); bomba(3000); wprintf(L"so grava: caminho %ls/%ls, no %ls/%ls\n", olha(aberta), olha(alvo(r)), olha(abertaNo), olha(alvo(no)));
+        filho(L"x \"" + r + L"\" \"" + fonte + L"\\u.txt\""); filho(L"x " + no + L" \"" + fonte + L"\\u.txt\"");
+        for (int m : {1, 2, 3, 4}) { filho(L"p \"" + r + L"\" " + std::to_wstring(m)); bomba(3000); wprintf(L"%ls: caminho %ls/%ls, no %ls/%ls\n", modos[m], olha(aberta), olha(alvo(r)), olha(abertaNo), olha(alvo(no))); }
         return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
