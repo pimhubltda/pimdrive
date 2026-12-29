@@ -1,10 +1,8 @@
 $ErrorActionPreference = 'Continue'
-$raiz = "$env:USERPROFILE\nuvem"; New-Item -ItemType Directory -Force "$raiz\a", ([Environment]::GetFolderPath('Desktop')) | Out-Null
+$raiz = "$env:USERPROFILE\nuvem"; $mesa = [Environment]::GetFolderPath('Desktop'); New-Item -ItemType Directory -Force "$raiz\a", $mesa | Out-Null
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $k = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager\OneDrive!$sid!y"; New-Item -Force "$k\UserSyncRoots" | Out-Null
-New-ItemProperty $k Flags -Value 1058 -PropertyType DWord | Out-Null; New-ItemProperty $k ProtectionMode -Value 'Personal' | Out-Null; New-ItemProperty "$k\UserSyncRoots" $sid -Value $raiz | Out-Null
-$g = '{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}'; $c = "HKCU:\Software\Classes\CLSID\$g"; New-Item -Force $c | Out-Null; Set-Item $c 'Lab'
-New-Item -Force "$c\InProcServer32" | Out-Null; New-ItemProperty "$c\InProcServer32" '(default)' -Value '%systemroot%\system32\shell32.dll' -PropertyType ExpandString | Out-Null
-New-Item -Force "$c\Instance\InitPropertyBag" | Out-Null; New-ItemProperty "$c\Instance" CLSID -Value '{0E5AAE11-A475-4c5b-AB00-C66DE400274E}' | Out-Null; New-ItemProperty "$c\Instance\InitPropertyBag" Attributes -Value 0x11 -PropertyType DWord | Out-Null; New-ItemProperty "$c\Instance\InitPropertyBag" TargetFolderPath -Value $raiz -PropertyType ExpandString | Out-Null
-New-Item -Force "$c\ShellFolder" | Out-Null; New-ItemProperty "$c\ShellFolder" FolderValueFlags -Value 0x28 -PropertyType DWord | Out-Null; New-ItemProperty "$c\ShellFolder" Attributes -Value ([int]0xF080004D) -PropertyType DWord | Out-Null
-New-Item -Force "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\$g" | Out-Null
-powershell -ExecutionPolicy Bypass -File "$PSScriptRoot\teste_do_pimdrive_4.ps1"
+New-ItemProperty "$k\UserSyncRoots" $sid -Value $raiz | Out-Null
+'a' | Set-Content "$mesa\antes_movido.txt"; Move-Item "$mesa\antes_movido.txt" "$raiz\a\"; 'b' | Set-Content "$mesa\antes_copiado.txt"; Copy-Item "$mesa\antes_copiado.txt" "$raiz\a\"
+fsutil usn queryjournal C:
+$env:LAB = 'param($n) $m = [Environment]::GetFolderPath("Desktop"); "x" | Set-Content "$m\agora_m.txt"; "y" | Set-Content "$m\agora_c.txt"; Move-Item "$m\agora_m.txt" "$n\a\"; Copy-Item "$m\agora_c.txt" "$n\a\"'
+powershell -ExecutionPolicy Bypass -File lab\teste_do_pimdrive_5.ps1
