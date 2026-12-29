@@ -8,4 +8,4 @@ New-Item -Force "$c\Instance" | Out-Null; New-ItemProperty "$c\Instance" CLSID -
 New-Item -Force "$c\Instance\InitPropertyBag" | Out-Null; New-ItemProperty "$c\Instance\InitPropertyBag" Attributes -Value 0x11 -PropertyType DWord | Out-Null; New-ItemProperty "$c\Instance\InitPropertyBag" TargetFolderPath -Value $raiz -PropertyType ExpandString | Out-Null
 New-Item -Force "$c\ShellFolder" | Out-Null; New-ItemProperty "$c\ShellFolder" FolderValueFlags -Value 0x28 -PropertyType DWord | Out-Null; New-ItemProperty "$c\ShellFolder" Attributes -Value ([int]0xF080004D) -PropertyType DWord | Out-Null
 New-Item -Force "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\$g" | Out-Null
-& "$PSScriptRoot\soltar.exe" m
+& "$PSScriptRoot\soltar.exe" g

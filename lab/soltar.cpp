@@ -112,6 +112,22 @@ int wmain(int, wchar_t **argv) {
         filho(L"x \"" + r + L"\" \"" + fonte + L"\\u.txt\""); filho(L"x " + no + L" \"" + fonte + L"\\u.txt\"");
         for (int m : {1, 2, 3, 4}) { filho(L"p \"" + r + L"\" " + std::to_wstring(m)); bomba(3000); wprintf(L"%ls: caminho %ls/%ls, no %ls/%ls\n", modos[m], olha(aberta), olha(alvo(r)), olha(abertaNo), olha(alvo(no))); }
         return 0; }
+    if (argv[1] && wstring(argv[1]) == L"c") {          // "c pasta": a chamada documentada, numa pasta qualquer
+        SHFOLDERCUSTOMSETTINGS f = {}; f.dwSize = sizeof f; f.dwMask = FCSM_INFOTIP; wchar_t t[] = L"PIMDrive"; f.pszInfoTip = t; wprintf(L"    SHGetSet %08lx\n", SHGetSetFolderCustomSettings(&f, argv[2], FCS_FORCEWRITE)); return 0; }
+    if (argv[1] && wstring(argv[1]) == L"g") {
+        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labno", casa, MAX_PATH); wstring b = casa, r = b + L"\\raiz", fonte = b + L"\\fonte", outra = b + L"\\outra"; for (auto &d : {b, r, r + L"\\a", r + L"\\b", r + L"\\d", fonte, outra}) CreateDirectoryW(d.c_str(), nullptr); grava(fonte + L"\\u.txt", "x");
+        const wstring no = L"::{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}";
+        auto alvo = [](const wstring &p) { IShellItem *i = nullptr; IDropTarget *t = nullptr; if (FAILED(SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&i)))) return t; IShellFolder *f = nullptr; if (SUCCEEDED(i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)))) { f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); f->Release(); } i->Release(); return t; };
+        auto icone = [](const wstring &p) { IShellItem *i = nullptr; IDropTarget *t = nullptr; if (FAILED(SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&i)))) return t; i->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&t)); i->Release(); return t; };
+        auto olha = [&](IDropTarget *t, bool solta = true) -> const wchar_t * { if (!t) return L"sem alvo"; IDataObject *d = dados(fonte + L"\\u.txt"); DWORD e = 7; POINTL p{10, 10}; t->DragEnter(d, MK_LBUTTON, p, &e); t->DragLeave(); d->Release(); if (solta) t->Release(); return nome(e); };
+        auto filho = [&](const wstring &resto) { wstring cmd = wstring(L"\"") + argv[0] + L"\" " + resto; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0); if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } };
+        auto tudo = [&](const wchar_t *q) { wprintf(L"%ls: a %ls/%ls | b %ls/%ls | raiz %ls/%ls | no %ls/%ls | a pelo no %ls/%ls\n", q, olha(alvo(r + L"\\a")), olha(icone(r + L"\\a")), olha(alvo(r + L"\\b")), olha(icone(r + L"\\b")), olha(alvo(r)), olha(icone(r)), olha(alvo(no)), olha(icone(no)), olha(alvo(no + L"\\a")), olha(icone(no + L"\\a"))); };
+        tudo(L"antes (janela/icone)");
+        filho(L"p \"" + r + L"\\a\" 0"); filho(L"p \"" + r + L"\\b\" 6"); filho(L"p \"" + r + L"\" 0"); bomba(1000); tudo(L"os ini gravados");
+        filho(L"c \"" + outra + L"\""); tudo(L"a chamada em outra pasta, na hora"); bomba(3000); tudo(L"a chamada em outra pasta, 3 s");
+        IShellItem *preso = nullptr; SHCreateItemFromParsingName(no.c_str(), nullptr, IID_PPV_ARGS(&preso)); IDropTarget *aberta = alvo(r + L"\\d"); wprintf(L"d antes %ls\n", olha(aberta, false));
+        filho(L"p \"" + r + L"\\d\" 0"); filho(L"c \"" + outra + L"\""); bomba(1000); wprintf(L"d com a janela ainda aberta: ela %ls, outra janela %ls, icone %ls\n", olha(aberta, false), olha(alvo(r + L"\\d")), olha(icone(r + L"\\d")));
+        tudo(L"no fim"); return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
     for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);
