@@ -3,6 +3,7 @@
 #define _UNICODE
 #include <windows.h>
 #include <shlobj.h>
+#include <gdiplus.h>
 #include <shlwapi.h>
 #include <exdisp.h>
 #include <shobjidl.h>
@@ -38,7 +39,6 @@ HWND Janela(const wstring &pasta) { CComPtr<IShellWindows> w; w.CoCreateInstance
 CComPtr<IUIAutomation> uia;
 bool Achar(HWND j, const wchar_t *nome, POINT &c) { CComPtr<IUIAutomationElement> r, e; if (FAILED(uia->ElementFromHandle(j, &r)) || !r) return false; CComPtr<IUIAutomationCondition> k, t, q; uia->CreatePropertyCondition(UIA_NamePropertyId, CComVariant(nome), &k); uia->CreatePropertyCondition(UIA_ControlTypePropertyId, CComVariant((long)UIA_ListItemControlTypeId), &t); uia->CreateAndCondition(k, t, &q); if (FAILED(r->FindFirst(TreeScope_Descendants, q, &e)) || !e) return false; RECT x; e->get_CurrentBoundingRectangle(&x); c = {x.left + min(60L, (x.right - x.left) / 2), (x.top + x.bottom) / 2}; return true; }
 void Rato(LONG x, LONG y, DWORD m) { INPUT i = {}; i.type = INPUT_MOUSE; i.mi.dx = MulDiv(x, 65535, GetSystemMetrics(SM_CXSCREEN) - 1); i.mi.dy = MulDiv(y, 65535, GetSystemMetrics(SM_CYSCREEN) - 1); i.mi.dwFlags = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE | m; SendInput(1, &i, sizeof(i)); Sleep(25); }
-#include <gdiplus.h>
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "gdi32.lib")
 void Foto(const wchar_t *nome) { using namespace Gdiplus; static ULONG_PTR t = 0; GdiplusStartupInput i; if (!t) GdiplusStartup(&t, &i, 0); int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN); HDC d = GetDC(0), m = CreateCompatibleDC(d); HBITMAP b = CreateCompatibleBitmap(d, w, h); SelectObject(m, b); BitBlt(m, 0, 0, w, h, d, 0, 0, SRCCOPY); CURSORINFO ci = {sizeof(ci)}; GetCursorInfo(&ci); DrawIcon(m, ci.ptScreenPos.x, ci.ptScreenPos.y, ci.hCursor); { Bitmap x(b, 0); CLSID png; CLSIDFromString(L"{557CF406-1A04-11D3-9A73-0000F81EF32E}", &png); x.Save(nome, &png, 0); } DeleteDC(m); DeleteObject(b); ReleaseDC(0, d); }
