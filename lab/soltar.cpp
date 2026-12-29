@@ -74,6 +74,14 @@ static void estado(const wstring &p) { WIN32_FIND_DATAW d; HANDLE h = FindFirstF
 int wmain(int, wchar_t **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     OleInitialize(nullptr);
+    if (argv[1] && wstring(argv[1]) == L"y") {          // o que o Explorador faz ao abrir a pasta de cima: o nome, o icone, a selecao e o conteudo de cada pasta
+        IShellItem *pai = nullptr; IEnumShellItems *e = nullptr; SHCreateItemFromParsingName(argv[2], nullptr, IID_PPV_ARGS(&pai)); pai->BindToHandler(nullptr, BHID_EnumItems, IID_PPV_ARGS(&e));
+        IShellItem *f; ULONG n; while (e && e->Next(1, &f, &n) == S_OK) {
+            PWSTR c = nullptr; f->GetDisplayName(SIGDN_FILESYSPATH, &c); wprintf(L"  olhei %ls\n", PathFindFileNameW(c)); PWSTR d = nullptr; f->GetDisplayName(SIGDN_NORMALDISPLAY, &d); wprintf(L"    nome\n");
+            SHFILEINFOW i = {}; SHGetFileInfoW(c, 0, &i, sizeof i, SHGFI_ICON | SHGFI_DISPLAYNAME | SHGFI_TYPENAME | SHGFI_ATTRIBUTES); wprintf(L"    icone\n");
+            IShellItem2 *i2 = nullptr; f->QueryInterface(IID_PPV_ARGS(&i2)); IPropertyStore *ps = nullptr; if (i2) { i2->GetPropertyStore(GPS_BESTEFFORT, IID_PPV_ARGS(&ps)); if (ps) ps->Release(); i2->Release(); } wprintf(L"    propriedades\n");
+            IShellItemImageFactory *g = nullptr; HBITMAP bm = nullptr; f->QueryInterface(IID_PPV_ARGS(&g)); if (g) { g->GetImage({96, 96}, SIIGBF_RESIZETOFIT, &bm); g->Release(); } wprintf(L"    miniatura\n"); }
+        return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
     for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);
@@ -106,6 +114,13 @@ int wmain(int, wchar_t **argv) {
             if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
             estado(raiz + L"\\" + n); estado(raiz + L"\\" + n + L"\\desktop.ini");
         }
+        // abrir a pasta de cima preenche as de dentro?
+        wstring m2 = raiz + L"\\cima"; CreateDirectoryW(m2.c_str(), nullptr); CfConvertToPlaceholder(CreateFileW(m2.c_str(), GENERIC_READ | GENERIC_WRITE, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr), L"c", 4, CF_CONVERT_FLAG_MARK_IN_SYNC, nullptr, nullptr);
+        { wstring guardada = raiz; raiz = m2; pastaNaNuvem(L"so-nuvem", 0); pastaNaNuvem(L"ini-sem-system", 0); pastaNaNuvem(L"ini-com-system", 0); raiz = guardada; }
+        ini(m2 + L"\\ini-sem-system", false); ini(m2 + L"\\ini-com-system", true); comIni = false;
+        { wstring cmd = wstring(L"\"") + argv[0] + L"\" y \"" + m2 + L"\""; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0);
+          if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 90000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } }
+        for (auto n : {L"so-nuvem", L"ini-sem-system", L"ini-com-system"}) estado(m2 + L"\\" + n);
         // o Desktop.ini comum, gravado pelo programa na pasta que continua so na nuvem: sem o SYSTEM e com ele
         pastaNaNuvem(L"ini-comum", 0); pastaNaNuvem(L"ini-comum-sistema", 0); pastaNaNuvem(L"mae", 0);
         ini(raiz + L"\\ini-comum", false); ini(raiz + L"\\ini-comum-sistema", true); comIni = false;
