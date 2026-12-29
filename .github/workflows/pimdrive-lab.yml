@@ -6,13 +6,16 @@ jobs:
   lab:
     runs-on: ${{ matrix.so }}
     strategy: {matrix: {so: [windows-2025, windows-11-arm]}, fail-fast: false}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1, sparse-checkout: lab, sparse-checkout-cone-mode: false}
-      - name: script
-        shell: powershell
+      - name: compilar
+        shell: cmd
         run: |
-          $raiz = "$env:USERPROFILE\nuvem"; New-Item -ItemType Directory -Force "$raiz\a","$raiz\b" | Out-Null; Set-Content "$raiz\a\x.txt" 1
-          $k = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager\Lab!x!y"; New-Item -Force "$k\UserSyncRoots" | Out-Null; New-ItemProperty $k Flags -Value 34 -PropertyType DWord | Out-Null; New-ItemProperty $k DisplayNameResource -Value 'nao mostrar' | Out-Null; New-ItemProperty "$k\UserSyncRoots" 'S-1' -Value $raiz | Out-Null
-          powershell -ExecutionPolicy Bypass -File lab\teste_do_pimdrive_3.ps1
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
+          if "%PROCESSOR_ARCHITECTURE%"=="ARM64" (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" arm64) else (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64)
+          cl /nologo /EHsc /std:c++17 lab\soltar.cpp /Fe:lab\soltar.exe
+      - name: experimento
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File lab\no.ps1

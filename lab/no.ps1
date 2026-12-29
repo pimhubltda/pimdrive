@@ -1,9 +1,9 @@
 $ErrorActionPreference = 'Continue'
-"== administrador"
-& "$PSScriptRoot\soltar.exe" j "$env:USERPROFILE\labj"
-"== usuario comum"
-$s = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ }); $c = ConvertTo-SecureString ($s + 'aA1!') -AsPlainText -Force
-New-LocalUser comum -Password $c | Out-Null; Add-LocalGroupMember Users comum -ErrorAction SilentlyContinue
-$d = 'C:\labcomum'; New-Item -ItemType Directory $d | Out-Null; icacls $d /grant 'comum:(OI)(CI)F' | Out-Null; Copy-Item "$PSScriptRoot\soltar.exe" $d
-Start-Process -FilePath "$d\soltar.exe" -ArgumentList 'j', "$d\p" -Credential (New-Object Management.Automation.PSCredential 'comum', $c) -WorkingDirectory $d -Wait -RedirectStandardOutput "$env:TEMP\s.txt"
-Get-Content "$env:TEMP\s.txt"
+"Windows: " + (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | ForEach-Object { "$($_.DisplayVersion) $($_.CurrentBuild).$($_.UBR)" })
+$raiz = "$env:USERPROFILE\labho\nuvem"; New-Item -ItemType Directory -Force $raiz | Out-Null
+$h = '{5A5E1B7C-0001-4A2D-9F0A-3C6D1E2F4B5A}'; $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $id = "Lab!$sid!y"
+foreach ($q in 'HKLM:\SOFTWARE\Classes\CLSID') { New-Item -Force "$q\$h\LocalServer32" | Out-Null; Set-Item "$q\$h" 'Lab CopyHook'; Set-Item "$q\$h\LocalServer32" "`"$PSScriptRoot\soltar.exe`"" }
+$k = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager\$id"; New-Item -Force "$k\UserSyncRoots" | Out-Null
+New-ItemProperty $k Flags -Value 1058 -PropertyType DWord | Out-Null; New-ItemProperty $k CopyHook -Value $h | Out-Null; New-ItemProperty $k DisplayNameResource -Value 'Lab' | Out-Null; New-ItemProperty $k IconResource -Value '%SystemRoot%\system32\shell32.dll,1' | Out-Null; New-ItemProperty "$k\UserSyncRoots" $sid -Value $raiz | Out-Null
+(Get-Content "$PSScriptRoot\soltar.cpp" -Raw) | Out-Null
+& "$PSScriptRoot\soltar.exe" h "" $id
