@@ -19,3 +19,6 @@ jobs:
       - name: experimento
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File lab\no.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "fotos-${{ matrix.so }}", path: "lab/*.png", if-no-files-found: ignore}
