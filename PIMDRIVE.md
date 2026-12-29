@@ -70,6 +70,12 @@ produto da Nextcloud GmbH.
     (`SHChangeNotifyRegister`) vêm sem os nomes quando são muitos.
     Na janela aberta, o que volta iria para o fim da lista: depois de devolver, o programa manda o Explorador ler a pasta de novo
     (`SHCNE_UPDATEDIR`), e ele volta para a posição que a ordem da lista dá, sem mudar a seleção nem a rolagem (29/12/2026).
+  - **O ícone do que se solta na pasta** (`src/gui/explorerstatus.*`; 29/12/2026: "O arquivo já sincronizou e ainda está com as
+    setas azuis"): o Explorador lê o estado quando o arquivo entra na lista e não o lê de novo quando a sincronização acaba. O
+    programa agora avisa (`SHCNE_UPDATEITEM`) a cada arquivo que termina e, no fim, as pastas de cima; com mais de 100 na mesma
+    pasta, um aviso só, da pasta. O aviso troca só o ícone: a posição, a seleção, a rolagem e o nome que a pessoa estiver
+    digitando ficam (medido no Explorador de verdade, com o arraste do mouse). O que baixa ao abrir, o "Liberar espaço" e o
+    arquivo editado o Explorador vê sozinho.
   - **O Explorador já copia, nos Windows que leem a regra**: cada pasta tem um `desktop.ini` escondido com `DefaultDropEffect=1`
     (`src/gui/copyondrop.*`), que a sincronização ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima
     apareceriam com as setas). A pasta que está só na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o

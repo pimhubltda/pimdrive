@@ -12,6 +12,7 @@
 #include "common/filesystembase.h"
 #include "common/vfs.h"
 #include "copyondrop.h"
+#include "explorerstatus.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
 #include "openfilemanager.h"
@@ -1620,6 +1621,58 @@ private Q_SLOTS:
         for (const auto &folder : folders) {
             QVERIFY2(cfapi::isPlaceHolderInSync(QDir::toNativeSeparators(fakeFolder.localPath() + folder)), qPrintable(folder));
         }
+    }
+
+    // An open window of Explorer keeps the arrows until it reads the state again, so it has to be the last one when it does.
+    void testTheStateIsReadyWhenExplorerReadsItAgain()
+    {
+        auto fakeFolder = FakeFolder{FileInfo{}};
+        setupVfs(fakeFolder);
+        auto status = ExplorerStatus{fakeFolder.localPath()};
+        connect(&fakeFolder.syncEngine(), &SyncEngine::itemCompleted, &status, [&status](const SyncFileItemPtr &item) { status.itemCompleted(*item); });
+        connect(&fakeFolder.syncEngine(), &SyncEngine::finished, &status, &ExplorerStatus::syncFinished);
+        // The last state that Explorer saw of each one.
+        auto states = QMap<QString, bool>{};
+        connect(&status, &ExplorerStatus::refreshed, &status, [&states, &fakeFolder](const QStringList &paths) {
+            for (const auto &path : paths) {
+                const auto relativePath = path.mid(fakeFolder.localPath().size());
+                if (!relativePath.isEmpty()) {
+                    states[relativePath] = isInSync(fakeFolder, relativePath);
+                }
+            }
+        });
+        const auto allAreInSync = [&states](const QStringList &paths) {
+            return std::ranges::all_of(paths, [&states](const auto &path) { return states.value(path); });
+        };
+
+        // What the user drops in the folder, and a new empty folder.
+        fakeFolder.localModifier().mkdir(u"Processos"_s);
+        fakeFolder.localModifier().mkdir(u"Processos/Ana"_s);
+        fakeFolder.localModifier().mkdir(u"Processos/Vazia"_s);
+        fakeFolder.localModifier().insert(u"download.pdf"_s);
+        fakeFolder.localModifier().insert(u"Processos/Ana/Autos.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QTRY_VERIFY2(allAreInSync({u"download.pdf"_s, u"Processos"_s, u"Processos/Ana"_s, u"Processos/Vazia"_s, u"Processos/Ana/Autos.pdf"_s}),
+                     qPrintable(QDebug::toString(states)));
+
+        // A file that was changed.
+        states.clear();
+        fakeFolder.localModifier().appendByte(u"Processos/Ana/Autos.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QTRY_VERIFY2(allAreInSync({u"Processos/Ana/Autos.pdf"_s, u"Processos/Ana"_s, u"Processos"_s}), qPrintable(QDebug::toString(states)));
+
+        // A new name.
+        states.clear();
+        fakeFolder.localModifier().rename(u"Processos/Ana/Autos.pdf"_s, u"Processos/Vazia/Autos 1.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QTRY_VERIFY2(allAreInSync({u"Processos/Vazia/Autos 1.pdf"_s, u"Processos/Ana"_s, u"Processos/Vazia"_s, u"Processos"_s}),
+                     qPrintable(QDebug::toString(states)));
+
+        // One that comes from the server.
+        states.clear();
+        fakeFolder.remoteModifier().insert(u"Processos/Ana/Recebido.pdf"_s);
+        QVERIFY(fakeFolder.syncOnce());
+        QTRY_VERIFY2(allAreInSync({u"Processos/Ana/Recebido.pdf"_s, u"Processos/Ana"_s, u"Processos"_s}), qPrintable(QDebug::toString(states)));
     }
 
     // The files that the server does not let anyone delete come back at once, without a question and with no folder in the

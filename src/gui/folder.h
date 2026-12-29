@@ -39,6 +39,7 @@ class FolderWatcher;
 class LocalDiscoveryTracker;
 class OnlineFolderOpener;
 class CopyOnDrop;
+class ExplorerStatus;
 class KeptOriginals;
 class FixedFolders;
 class TrashFolder;
@@ -678,6 +679,7 @@ private:
     std::unique_ptr<FixedFolders> _fixedFolders;
     std::unique_ptr<CopyOnDrop> _copyOnDrop;
     std::unique_ptr<KeptOriginals> _keptOriginals;
+    std::unique_ptr<ExplorerStatus> _explorerStatus;
     /** The folders and the files that the synchronization changed. */
     QStringList _itemsToLock;
     QPointer<TrashFolder> _trashFolder;

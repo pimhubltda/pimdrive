@@ -465,6 +465,8 @@ IF( NOT APPLE )
         tray/onlinefoldernews.cpp
         copyondrop.h
         copyondrop.cpp
+        explorerstatus.h
+        explorerstatus.cpp
         fixedfolders.h
         fixedfolders.cpp
         keptoriginals.h

@@ -23,6 +23,7 @@
 #include "syncrunfilelog.h"
 #include "socketapi/socketapi.h"
 #include "copyondrop.h"
+#include "explorerstatus.h"
 #include "keptoriginals.h"
 #include "fixedfolders.h"
 #include "onlinefolderopener.h"
@@ -143,6 +144,11 @@ Folder::Folder(const FolderDefinition &definition,
         _localDiscoveryTracker.data(), &LocalDiscoveryTracker::slotSyncFinished);
     connect(_engine.data(), &SyncEngine::itemCompleted,
         _localDiscoveryTracker.data(), &LocalDiscoveryTracker::slotItemCompleted);
+
+#ifdef Q_OS_WIN
+    _explorerStatus = std::make_unique<ExplorerStatus>(path());
+    connect(_engine.data(), &SyncEngine::finished, _explorerStatus.get(), &ExplorerStatus::syncFinished);
+#endif
 
     connect(_accountState->account().data(), &Account::capabilitiesChanged, this, &Folder::slotCapabilitiesChanged);
 
@@ -1523,6 +1529,9 @@ void Folder::slotItemCompleted(const SyncFileItemPtr &item, ErrorCategory errorC
 {
     if (_trashFolder && !item->hasErrorStatus()) {
         _trashFolder->noteSynchronized(*item);
+    }
+    if (_explorerStatus) {
+        _explorerStatus->itemCompleted(*item);
     }
     if (item->_instruction != CSYNC_INSTRUCTION_REMOVE && (item->isDirectory() || item->_instruction != CSYNC_INSTRUCTION_NONE)) {
         _itemsToLock.append(item->destination());
