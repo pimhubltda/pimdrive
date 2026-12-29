@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <thread>
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shlwapi.lib")
@@ -127,7 +128,17 @@ int wmain(int, wchar_t **argv) {
         filho(L"c \"" + outra + L"\""); tudo(L"a chamada em outra pasta, na hora"); bomba(3000); tudo(L"a chamada em outra pasta, 3 s");
         IShellItem *preso = nullptr; SHCreateItemFromParsingName(no.c_str(), nullptr, IID_PPV_ARGS(&preso)); IDropTarget *aberta = alvo(r + L"\\d"); wprintf(L"d antes %ls\n", olha(aberta, false));
         filho(L"p \"" + r + L"\\d\" 0"); filho(L"c \"" + outra + L"\""); bomba(1000); wprintf(L"d com a janela ainda aberta: ela %ls, outra janela %ls, icone %ls\n", olha(aberta, false), olha(alvo(r + L"\\d")), olha(icone(r + L"\\d")));
-        tudo(L"no fim"); return 0; }
+        tudo(L"no fim");
+        PIDLIST_ABSOLUTE l = nullptr; SHParseDisplayName(no.c_str(), nullptr, &l, 0, nullptr);
+        auto so = [&](const wchar_t *q) { bomba(1500); wprintf(L"%ls: no %ls/%ls\n", q, olha(alvo(no)), olha(icone(no))); };
+        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_IDLIST | SHCNF_FLUSH, l, nullptr); SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_IDLIST | SHCNF_FLUSH, l, nullptr); so(L"UPDATEITEM+UPDATEDIR no no");
+        SHChangeNotify(SHCNE_ATTRIBUTES, SHCNF_IDLIST | SHCNF_FLUSH, l, nullptr); so(L"ATTRIBUTES no no");
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr); so(L"ASSOCCHANGED");
+        SHChangeNotify(SHCNE_RMDIR, SHCNF_IDLIST | SHCNF_FLUSH, l, nullptr); so(L"RMDIR"); SHChangeNotify(SHCNE_MKDIR, SHCNF_IDLIST | SHCNF_FLUSH, l, nullptr); so(L"MKDIR");
+        const wchar_t *ns = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}"; RegDeleteKeyW(HKEY_CURRENT_USER, ns); SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr); so(L"saiu da lateral"); HKEY k; RegCreateKeyW(HKEY_CURRENT_USER, ns, &k); RegCloseKey(k); SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr); so(L"voltou para a lateral");
+        filho(L"c \"" + r + L"\""); so(L"a chamada na raiz"); filho(L"c " + no); so(L"a chamada no no"); preso->Release(); so(L"o item solto");
+        CoFreeUnusedLibraries(); so(L"bibliotecas soltas"); { IDropTarget *t = nullptr; std::thread([&] { OleInitialize(nullptr); wprintf(L"em outra linha (uma janela nova do Explorador): no %ls\n", olha(alvo(no))); OleUninitialize(); }).join(); }
+        return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
     for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);
