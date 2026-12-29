@@ -15,7 +15,7 @@ jobs:
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
           if "%PROCESSOR_ARCHITECTURE%"=="ARM64" (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" arm64) else (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64)
-          cl /nologo /EHsc /std:c++17 lab\soltar.cpp /Fe:lab\soltar.exe
+          cl /nologo /EHsc /std:c++17 lab\ordem.cpp /Fe:lab\ordem.exe
       - name: experimento
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File lab\no.ps1
