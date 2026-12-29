@@ -19,6 +19,7 @@
 #pragma comment(lib, "uuid.lib")
 #pragma comment(lib, "user32.lib")
 using std::wstring;
+#define CF_SIZE_OF_OP_PARAM(field) (FIELD_OFFSET(CF_OPERATION_PARAMETERS, field) + FIELD_SIZE(CF_OPERATION_PARAMETERS, field))
 static void grava(const wstring &p, const char *t) { HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD n; if (h == INVALID_HANDLE_VALUE) { wprintf(L"  nao gravou %ls: %lu\n", p.c_str(), GetLastError()); return; } WriteFile(h, t, (DWORD)strlen(t), &n, nullptr); CloseHandle(h); }
 static const char *INI = "[.ShellClassInfo]\r\nDefaultDropEffect=1\r\n";
 static void ini(const wstring &p, bool sistema = true) { grava(p + L"\\desktop.ini", INI); SetFileAttributesW((p + L"\\desktop.ini").c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM); if (sistema) SetFileAttributesW(p.c_str(), GetFileAttributesW(p.c_str()) | FILE_ATTRIBUTE_SYSTEM); }
