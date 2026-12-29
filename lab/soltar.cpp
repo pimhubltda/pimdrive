@@ -82,6 +82,27 @@ int wmain(int, wchar_t **argv) {
             IShellItem2 *i2 = nullptr; f->QueryInterface(IID_PPV_ARGS(&i2)); IPropertyStore *ps = nullptr; if (i2) { i2->GetPropertyStore(GPS_BESTEFFORT, IID_PPV_ARGS(&ps)); if (ps) ps->Release(); i2->Release(); } wprintf(L"    propriedades\n");
             IShellItemImageFactory *g = nullptr; HBITMAP bm = nullptr; f->QueryInterface(IID_PPV_ARGS(&g)); if (g) { g->GetImage({96, 96}, SIIGBF_RESIZETOFIT, &bm); g->Release(); } wprintf(L"    miniatura\n"); }
         return 0; }
+    if (argv[1] && wstring(argv[1]) == L"n") {          // v1.0.26: a pasta registrada como o Explorador a mostra na lateral (o no do provedor) e a pasta comum
+        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labno", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
+        wstring r = b + L"\\raiz", fonte = b + L"\\fonte"; for (auto n : {r, r + L"\\com", r + L"\\sem", r + L"\\depois", fonte}) CreateDirectoryW(n.c_str(), nullptr);
+        for (int k = 0; k < 40; ++k) grava(fonte + L"\\b" + std::to_wstring(k) + L".txt", "x");
+        int k = 0; auto novo = [&] { return fonte + L"\\b" + std::to_wstring(k++) + L".txt"; };
+        const wstring no = L"::{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}";
+        // o alvo criado antes do desktop.ini (a janela que ja estava aberta)
+        auto alvo = [](const wstring &p, bool janela) { IShellItem *i = nullptr; IDropTarget *t = nullptr; if (FAILED(SHCreateItemFromParsingName(p.c_str(), nullptr, IID_PPV_ARGS(&i)))) return t; if (!janela) i->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&t)); else { IShellFolder *f = nullptr; if (SUCCEEDED(i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)))) { f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); f->Release(); } } i->Release(); return t; };
+        auto olha = [&](IDropTarget *t, const wchar_t *r2) { if (!t) { wprintf(L"%ls: sem o alvo\n", r2); return; } IDataObject *d = dados(novo()); DWORD e = 7; POINTL p{10, 10}; t->DragEnter(d, MK_LBUTTON, p, &e); t->DragLeave(); wprintf(L"%ls: %ls\n", r2, nome(e)); d->Release(); };
+        IDropTarget *velha = alvo(r + L"\\depois", true), *velhaNo = alvo(no + L"\\depois", true), *velhaRaiz = alvo(no, true), *velhaRaizComum = alvo(r, true);
+        olha(velha, L"antes do ini, pasta, janela"); olha(velhaNo, L"antes do ini, pelo no, janela"); olha(velhaRaiz, L"antes do ini, o no, janela"); olha(velhaRaizComum, L"antes do ini, a raiz pelo caminho, janela");
+        ini(r); ini(r + L"\\com"); ini(r + L"\\depois");
+        olha(velha, L"depois do ini, pasta, a mesma janela"); olha(velhaNo, L"depois do ini, pelo no, a mesma janela"); olha(velhaRaiz, L"depois do ini, o no, a mesma janela"); olha(velhaRaizComum, L"depois do ini, a raiz pelo caminho, a mesma janela");
+        SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSH, r.c_str(), nullptr); SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, (r + L"\\depois").c_str(), nullptr); bomba(1500);
+        olha(velha, L"depois do aviso, pasta, a mesma janela"); olha(velhaRaiz, L"depois do aviso, o no, a mesma janela");
+        olha(alvo(r + L"\\depois", true), L"janela nova, pasta"); olha(alvo(no + L"\\depois", true), L"janela nova, pelo no"); olha(alvo(no, true), L"janela nova, o no");
+        wprintf(L"== soltar\n");
+        ver(L"raiz pelo caminho", r, novo(), true); ver(L"com, pelo caminho", r + L"\\com", novo(), true); ver(L"sem, pelo caminho", r + L"\\sem", novo(), true);
+        ver(L"o no (a raiz na lateral)", no, novo(), true); ver(L"com, pelo no", no + L"\\com", novo(), true); ver(L"sem, pelo no", no + L"\\sem", novo(), true);
+        for (auto n : {r, no, r + L"\\com", no + L"\\com"}) { IShellItem *i = nullptr; if (SUCCEEDED(SHCreateItemFromParsingName(n.c_str(), nullptr, IID_PPV_ARGS(&i)))) { PWSTR c = nullptr; i->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &c); SFGAOF a = 0; i->GetAttributes(SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_DROPTARGET | SFGAO_STORAGEANCESTOR, &a); wprintf(L"  %ls -> %ls atributos %08lx\n", n.c_str(), c, a); i->Release(); } }
+        return 0; }
     if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
     wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
     for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);

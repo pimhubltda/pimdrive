@@ -5,11 +5,17 @@ on:
 jobs:
   lab:
     runs-on: ${{ matrix.so }}
-    strategy: {matrix: {so: [windows-2022, windows-2025]}, fail-fast: false}
+    strategy: {matrix: {so: [windows-2025, windows-11-arm]}, fail-fast: false}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1, sparse-checkout: lab, sparse-checkout-cone-mode: false}
+      - name: compilar
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
+          if "%PROCESSOR_ARCHITECTURE%"=="ARM64" (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" arm64) else (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64)
+          cl /nologo /EHsc /std:c++17 lab\soltar.cpp /Fe:lab\soltar.exe
       - name: experimento
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File lab\lab.ps1
+        run: powershell -ExecutionPolicy Bypass -File lab\no.ps1
