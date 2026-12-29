@@ -1,0 +1,115 @@
+// lab: o que o Explorador faz ao soltar um arquivo numa pasta com o Desktop.ini DefaultDropEffect=1
+#define UNICODE
+#define _UNICODE
+#include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <shlwapi.h>
+#include <cfapi.h>
+#include <winternl.h>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include <atomic>
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shlwapi.lib")
+#pragma comment(lib, "cldapi.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "uuid.lib")
+#pragma comment(lib, "user32.lib")
+using std::wstring;
+static void grava(const wstring &p, const char *t) { HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD n; if (h == INVALID_HANDLE_VALUE) { wprintf(L"  nao gravou %ls: %lu\n", p.c_str(), GetLastError()); return; } WriteFile(h, t, (DWORD)strlen(t), &n, nullptr); CloseHandle(h); }
+static const char *INI = "[.ShellClassInfo]\r\nDefaultDropEffect=1\r\n";
+static void ini(const wstring &p, bool sistema = true) { grava(p + L"\\desktop.ini", INI); SetFileAttributesW((p + L"\\desktop.ini").c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM); if (sistema) SetFileAttributesW(p.c_str(), GetFileAttributesW(p.c_str()) | FILE_ATTRIBUTE_SYSTEM); }
+static const wchar_t *nome(DWORD e) { return e == 1 ? L"COPIAR" : e == 2 ? L"MOVER" : e == 4 ? L"ATALHO" : e == 0 ? L"NADA" : L"?"; }
+struct Fonte : IDropSource { ULONG r = 1; STDMETHODIMP QueryInterface(REFIID i, void **p) { if (i == IID_IUnknown || i == IID_IDropSource) { *p = this; return S_OK; } *p = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() { return ++r; } STDMETHODIMP_(ULONG) Release() { return --r; } STDMETHODIMP QueryContinueDrag(BOOL, DWORD) { return S_OK; } STDMETHODIMP GiveFeedback(DWORD) { return S_OK; } };
+static IDataObject *dados(const wstring &arq) { IShellItem *i = nullptr; IDataObject *d = nullptr; HRESULT h = SHCreateItemFromParsingName(arq.c_str(), nullptr, IID_PPV_ARGS(&i)); if (SUCCEEDED(h)) { h = i->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&d)); i->Release(); } if (FAILED(h)) wprintf(L"  sem dados: %08lx\n", h); return d; }
+static void bomba(int ms) { DWORD t = GetTickCount(); MSG m; while (GetTickCount() - t < (DWORD)ms) { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(20); } }
+static void ver(const wstring &rotulo, const wstring &pasta, const wstring &arq, bool soltar, DWORD teclas = MK_LBUTTON) {
+    for (int modo = 0; modo < 2; ++modo) {              // 0: em cima do ícone da pasta; 1: na janela aberta dela
+        IShellItem *i = nullptr; IDropTarget *t = nullptr; HRESULT h = SHCreateItemFromParsingName(pasta.c_str(), nullptr, IID_PPV_ARGS(&i));
+        if (FAILED(h)) { wprintf(L"%ls: sem a pasta %08lx\n", rotulo.c_str(), h); return; }
+        if (modo == 0) h = i->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&t));
+        else { IShellFolder *f = nullptr; h = i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)); if (SUCCEEDED(h)) { h = f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); f->Release(); } }
+        i->Release();
+        if (FAILED(h) || !t) { wprintf(L"%ls [%ls]: sem o alvo %08lx\n", rotulo.c_str(), modo ? L"janela" : L"icone", h); continue; }
+        IDataObject *d = dados(arq); if (!d) return;
+        DWORD e = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK; POINTL p{10, 10};
+        h = t->DragEnter(d, teclas, p, &e);
+        DWORD e2 = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK; t->DragOver(teclas, p, &e2);
+        wprintf(L"%ls [%ls]: %ls (%lu) / DragOver %ls  hr=%08lx\n", rotulo.c_str(), modo ? L"janela" : L"icone", nome(e), e, nome(e2), h);
+        if (soltar && modo == 1) { DWORD e3 = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK; h = t->Drop(d, teclas & ~MK_LBUTTON, p, &e3); bomba(3000); wprintf(L"    soltou: efeito=%lu hr=%08lx original existe=%d chegou=%d\n", e3, h, PathFileExistsW(arq.c_str()), PathFileExistsW((pasta + L"\\" + PathFindFileNameW(arq.c_str())).c_str())); }
+        else t->DragLeave();
+        d->Release(); t->Release();
+    }
+}
+
+// ---- a pasta só na nuvem
+static CF_CONNECTION_KEY chave; static std::atomic<int> pedidos{0}, lidos{0}; static bool comIni = true; static wstring raiz;
+static void CALLBACK buscaPasta(const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *p) {
+    ++pedidos; wprintf(L"    <pedido de %ls pattern=%ls pid %s>\n", i->NormalizedPath, p->FetchPlaceholders.Pattern ? p->FetchPlaceholders.Pattern : L"-", i->ProcessInfo && i->ProcessInfo->ProcessId == GetCurrentProcessId() ? L"meu" : L"outro");
+    CF_PLACEHOLDER_CREATE_INFO n[2] = {}; LARGE_INTEGER a; FILETIME ft; GetSystemTimeAsFileTime(&ft); a.LowPart = ft.dwLowDateTime; a.HighPart = ft.dwHighDateTime;
+    n[0].RelativeFileName = L"documento.txt"; n[1].RelativeFileName = L"desktop.ini";
+    for (auto &x : n) { x.FileIdentity = L"x"; x.FileIdentityLength = 4; x.Flags = CF_PLACEHOLDER_CREATE_FLAG_MARK_IN_SYNC; x.FsMetadata.FileSize.QuadPart = strlen(INI); x.FsMetadata.BasicInfo.FileAttributes = FILE_ATTRIBUTE_NORMAL; x.FsMetadata.BasicInfo.CreationTime = x.FsMetadata.BasicInfo.LastWriteTime = x.FsMetadata.BasicInfo.LastAccessTime = x.FsMetadata.BasicInfo.ChangeTime = a; }
+    n[1].FsMetadata.BasicInfo.FileAttributes = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
+    CF_OPERATION_INFO o = {}; o.StructSize = sizeof o; o.Type = CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS; o.ConnectionKey = i->ConnectionKey; o.TransferKey = i->TransferKey;
+    CF_OPERATION_PARAMETERS q = {}; q.ParamSize = CF_SIZE_OF_OP_PARAM(TransferPlaceholders); q.TransferPlaceholders.Flags = CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION; q.TransferPlaceholders.PlaceholderTotalCount.QuadPart = q.TransferPlaceholders.PlaceholderCount = comIni ? 2 : 1; q.TransferPlaceholders.PlaceholderArray = n;
+    HRESULT h = CfExecute(&o, &q); wprintf(L"    <respondi %08lx>\n", h);
+}
+static void CALLBACK buscaDados(const CF_CALLBACK_INFO *i, const CF_CALLBACK_PARAMETERS *) {
+    ++lidos; wprintf(L"    <conteudo de %ls>\n", i->NormalizedPath);
+    CF_OPERATION_INFO o = {}; o.StructSize = sizeof o; o.Type = CF_OPERATION_TYPE_TRANSFER_DATA; o.ConnectionKey = i->ConnectionKey; o.TransferKey = i->TransferKey;
+    CF_OPERATION_PARAMETERS q = {}; q.ParamSize = CF_SIZE_OF_OP_PARAM(TransferData); q.TransferData.Buffer = INI; q.TransferData.Length.QuadPart = strlen(INI);
+    HRESULT h = CfExecute(&o, &q); wprintf(L"    <mandei o conteudo %08lx>\n", h);
+}
+static void pastaNaNuvem(const wchar_t *n, DWORD atributos) {
+    CF_PLACEHOLDER_CREATE_INFO x = {}; LARGE_INTEGER a; FILETIME ft; GetSystemTimeAsFileTime(&ft); a.LowPart = ft.dwLowDateTime; a.HighPart = ft.dwHighDateTime;
+    x.RelativeFileName = n; x.FileIdentity = L"p"; x.FileIdentityLength = 4; x.Flags = CF_PLACEHOLDER_CREATE_FLAG_MARK_IN_SYNC; x.FsMetadata.BasicInfo.FileAttributes = FILE_ATTRIBUTE_DIRECTORY | atributos; x.FsMetadata.BasicInfo.CreationTime = x.FsMetadata.BasicInfo.LastWriteTime = x.FsMetadata.BasicInfo.LastAccessTime = x.FsMetadata.BasicInfo.ChangeTime = a;
+    DWORD feitos = 0; HRESULT h = CfCreatePlaceholders(raiz.c_str(), &x, 1, CF_CREATE_FLAG_NONE, &feitos); wprintf(L"pasta %ls: %08lx, atributos %08lx\n", n, h, GetFileAttributesW((raiz + L"\\" + n).c_str()));
+}
+static void estado(const wstring &p) { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(p.c_str(), &d); if (h == INVALID_HANDLE_VALUE) { wprintf(L"  estado: nao existe\n"); return; } FindClose(h); CF_PLACEHOLDER_STATE s = CfGetPlaceholderStateFromFindData(&d); wprintf(L"  estado de %ls: atributos %08lx, marcador=%d em dia=%d parcial=%d\n", PathFindFileNameW(p.c_str()), d.dwFileAttributes, !!(s & CF_PLACEHOLDER_STATE_PLACEHOLDER), !!(s & CF_PLACEHOLDER_STATE_IN_SYNC), !!(s & CF_PLACEHOLDER_STATE_PARTIALLY_ON_DISK)); }
+
+int wmain(int, wchar_t **argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    OleInitialize(nullptr);
+    if (argv[1]) { ver(PathFindFileNameW(argv[2]), argv[2], argv[3], false); return 0; }
+    wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\lab", casa, MAX_PATH); wstring b = casa; CreateDirectoryW(b.c_str(), nullptr);
+    for (auto n : {L"fonte", L"comum", L"cini", L"sematributo", L"leitura", L"cini\\dentro"}) CreateDirectoryW((b + L"\\" + n).c_str(), nullptr);
+    for (int k = 0; k < 8; ++k) grava(b + L"\\fonte\\a" + std::to_wstring(k) + L".txt", "x");
+    CreateDirectoryW((b + L"\\fonte\\pasta").c_str(), nullptr); grava(b + L"\\fonte\\pasta\\d.txt", "x");
+    ini(b + L"\\cini"); ini(b + L"\\sematributo", false); ini(b + L"\\leitura", false); SetFileAttributesW((b + L"\\leitura").c_str(), FILE_ATTRIBUTE_READONLY);
+    wprintf(L"== pastas comuns\n");
+    ver(L"comum", b + L"\\comum", b + L"\\fonte\\a0.txt", true);
+    ver(L"com Desktop.ini", b + L"\\cini", b + L"\\fonte\\a1.txt", true);
+    ver(L"com Desktop.ini, uma pasta", b + L"\\cini", b + L"\\fonte\\pasta", true);
+    ver(L"com Desktop.ini, sem SYSTEM", b + L"\\sematributo", b + L"\\fonte\\a2.txt", true);
+    ver(L"com Desktop.ini, READONLY", b + L"\\leitura", b + L"\\fonte\\a3.txt", true);
+    ver(L"com Desktop.ini, Shift", b + L"\\cini", b + L"\\fonte\\a4.txt", true, MK_LBUTTON | MK_SHIFT);
+    ver(L"com Desktop.ini, Ctrl", b + L"\\cini", b + L"\\fonte\\a5.txt", false, MK_LBUTTON | MK_CONTROL);
+    ver(L"de dentro para a pasta de dentro sem ini", b + L"\\cini\\dentro", b + L"\\cini\\a1.txt", false);
+    // o Colar depois do Recortar
+    wprintf(L"== arquivos so na nuvem\n");
+    raiz = b + L"\\nuvem"; CreateDirectoryW(raiz.c_str(), nullptr);
+    CF_SYNC_REGISTRATION r = {}; r.StructSize = sizeof r; r.ProviderName = L"Lab"; r.ProviderVersion = L"1"; static const GUID g = {0x1b2c3d4e, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}}; r.ProviderId = g;
+    CF_SYNC_POLICIES s = {}; s.StructSize = sizeof s; s.Hydration.Primary = CF_HYDRATION_POLICY_FULL; s.Population.Primary = CF_POPULATION_POLICY_PARTIAL; s.InSync = CF_INSYNC_POLICY_PRESERVE_INSYNC_FOR_SYNC_ENGINE; s.HardLink = CF_HARDLINK_POLICY_NONE;
+    HRESULT h = CfRegisterSyncRoot(raiz.c_str(), &r, &s, CF_REGISTER_FLAG_DISABLE_ON_DEMAND_POPULATION_ON_ROOT); wprintf(L"registro %08lx\n", h);
+    CF_CALLBACK_REGISTRATION c[] = {{CF_CALLBACK_TYPE_FETCH_PLACEHOLDERS, buscaPasta}, {CF_CALLBACK_TYPE_FETCH_DATA, buscaDados}, CF_CALLBACK_REGISTRATION_END};
+    h = CfConnectSyncRoot(raiz.c_str(), c, nullptr, CF_CONNECT_FLAG_REQUIRE_PROCESS_INFO | CF_CONNECT_FLAG_REQUIRE_FULL_FILE_PATH, &chave); wprintf(L"ligacao %08lx\n", h);
+    {
+        pastaNaNuvem(L"simples", 0); pastaNaNuvem(L"sistema", FILE_ATTRIBUTE_SYSTEM); pastaNaNuvem(L"sistema-sem-ini", FILE_ATTRIBUTE_SYSTEM);
+        // o alvo é olhado por outro programa, como o Explorador
+        for (auto n : {L"simples", L"sistema", L"sistema-sem-ini"}) {
+            comIni = wstring(n) != L"sistema-sem-ini"; estado(raiz + L"\\" + n);
+            wstring cmd = wstring(L"\"") + argv[0] + L"\" x \"" + raiz + L"\\" + n + L"\" \"" + b + L"\\fonte\\a6.txt\""; STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0);
+            if (CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+            estado(raiz + L"\\" + n); estado(raiz + L"\\" + n + L"\\desktop.ini");
+        }
+        // o Desktop.ini gravado pelo programa numa pasta ja preenchida: ela continua "em dia"?
+        wstring q = raiz + L"\\simples"; FILETIME antes, depois; HANDLE x = CreateFileW(q.c_str(), FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); GetFileTime(x, nullptr, nullptr, &antes); CloseHandle(x);
+        DeleteFileW((q + L"\\desktop.ini").c_str()); estado(q); ini(q); estado(q); estado(q + L"\\desktop.ini"); estado(raiz);
+        x = CreateFileW(q.c_str(), FILE_WRITE_ATTRIBUTES | FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); GetFileTime(x, nullptr, nullptr, &depois); wprintf(L"  data da pasta mudou=%d\n", CompareFileTime(&antes, &depois)); wprintf(L"  devolvi a data: %d\n", SetFileTime(x, nullptr, nullptr, &antes)); CloseHandle(x); estado(q);
+        CfDisconnectSyncRoot(chave); CfUnregisterSyncRoot(raiz.c_str());
+    }
+    return 0;
+}

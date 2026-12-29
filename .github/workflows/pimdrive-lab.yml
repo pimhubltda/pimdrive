@@ -1,0 +1,18 @@
+name: Laboratorio do Explorador
+on:
+  push:
+    branches: [pimdrive-lab]
+jobs:
+  lab:
+    runs-on: ${{ matrix.so }}
+    strategy: {matrix: {so: [windows-2022, windows-2025]}, fail-fast: false}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1, sparse-checkout: lab, sparse-checkout-cone-mode: false}
+      - name: experimento
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /std:c++17 /EHsc /utf-8 lab\soltar.cpp /Fe:soltar.exe
+          soltar.exe
