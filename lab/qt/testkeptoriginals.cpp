@@ -62,7 +62,7 @@ private Q_SLOTS:
         _drive = home + u"/PIMDrive"_s;
         _desktop = home + u"/Área de Trabalho"_s;
         _programs = home + u"/AppData"_s;
-        for (const auto &folder : {_drive + u"/Processos/Ana"_s, _drive + u"/Lixeira"_s, _desktop, _programs + u"/Temp"_s}) {
+        for (const auto &folder : QStringList{_drive + u"/Processos/Ana"_s, _drive + u"/Lixeira"_s, _desktop, _programs + u"/Temp"_s}) {
             QVERIFY(QDir{}.mkpath(folder));
         }
         _keptOriginals = std::make_unique<KeptOriginals>(_drive + u'/', QStringList{_programs});
@@ -137,7 +137,7 @@ private Q_SLOTS:
     {
         auto kept = QSignalSpy{_keptOriginals.get(), &KeptOriginals::kept};
         // A program that makes its files in its own folder, and the user who deletes, organizes or takes a file out.
-        for (const auto &path : {_programs + u"/Temp/1.txt"_s, _desktop + u"/2.txt"_s, _drive + u"/3.txt"_s, _drive + u"/4.txt"_s, _desktop + u"/5.txt"_s}) {
+        for (const auto &path : QStringList{_programs + u"/Temp/1.txt"_s, _desktop + u"/2.txt"_s, _drive + u"/3.txt"_s, _drive + u"/4.txt"_s, _desktop + u"/5.txt"_s}) {
             QVERIFY(write(path, "1"));
         }
         QVERIFY(move(_programs + u"/Temp/1.txt"_s, _drive + u"/1.txt"_s));
@@ -148,7 +148,7 @@ private Q_SLOTS:
         _keptOriginals->check();
         QTest::qWait(4000);
         QCOMPARE(kept.size(), 0);
-        for (const auto &path : {_programs + u"/Temp/1.txt"_s, _desktop + u"/2.txt"_s, _drive + u"/3.txt"_s, _drive + u"/4.txt"_s, _desktop + u"/5.txt"_s}) {
+        for (const auto &path : QStringList{_programs + u"/Temp/1.txt"_s, _desktop + u"/2.txt"_s, _drive + u"/3.txt"_s, _drive + u"/4.txt"_s, _desktop + u"/5.txt"_s}) {
             QVERIFY2(!QFile::exists(path), qPrintable(path));
         }
     }
