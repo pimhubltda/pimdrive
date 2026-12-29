@@ -6,6 +6,7 @@
 #include <shobjidl.h>
 #include <shlwapi.h>
 #include <cfapi.h>
+#include <winioctl.h>
 #include <winternl.h>
 #include <cstdio>
 #include <string>
@@ -138,6 +139,36 @@ int wmain(int, wchar_t **argv) {
         const wchar_t *ns = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\{5A5E1B7C-0000-4A2D-9F0A-3C6D1E2F4B5A}"; RegDeleteKeyW(HKEY_CURRENT_USER, ns); SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr); so(L"saiu da lateral"); HKEY k; RegCreateKeyW(HKEY_CURRENT_USER, ns, &k); RegCloseKey(k); SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr); so(L"voltou para a lateral");
         filho(L"c \"" + r + L"\""); so(L"a chamada na raiz"); filho(L"c " + no); so(L"a chamada no no"); preso->Release(); so(L"o item solto");
         CoFreeUnusedLibraries(); so(L"bibliotecas soltas"); { IDropTarget *t = nullptr; std::thread([&] { OleInitialize(nullptr); wprintf(L"em outra linha (uma janela nova do Explorador): no %ls\n", olha(alvo(no))); OleUninitialize(); }).join(); }
+        return 0; }
+    if (argv[1] && wstring(argv[1]) == L"ouvir") {          // "ouvir segundos": os avisos do Explorador, de outro programa
+        static std::vector<std::pair<wstring, wstring>> achados; static int outros = 0; static long ultimo = 0;
+        WNDCLASSW wc = {}; wc.lpszClassName = L"LabOuvir"; wc.hInstance = GetModuleHandleW(nullptr); wc.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT { if (m != WM_APP) return DefWindowProcW(h, m, w, l);
+            PIDLIST_ABSOLUTE *ids = nullptr; LONG e = 0; HANDLE k = SHChangeNotification_Lock((HANDLE)w, (DWORD)l, &ids, &e); if (!k) return 0; wchar_t a[1024] = L"?", b[1024] = L"?"; if (ids && ids[0]) SHGetPathFromIDListEx(ids[0], a, 1024, GPFIDL_DEFAULT); if (ids && ids[1]) SHGetPathFromIDListEx(ids[1], b, 1024, GPFIDL_DEFAULT);
+            if (e & (SHCNE_RENAMEITEM | SHCNE_RENAMEFOLDER)) { achados.emplace_back(a, b); if (achados.size() < 8) wprintf(L"    <%ls %ls -> %ls>\n", e & SHCNE_RENAMEFOLDER ? L"PASTA" : L"ARQUIVO", a, b); } else { ++outros; if (outros < 12) wprintf(L"    <outro %08lx %ls | %ls>\n", e, a, b); } SHChangeNotification_Unlock(k); return 0; };
+        RegisterClassW(&wc); HWND h = CreateWindowW(L"LabOuvir", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+        PIDLIST_ABSOLUTE d = nullptr; SHGetSpecialFolderLocation(nullptr, CSIDL_DESKTOP, &d); SHChangeNotifyEntry en = {d, TRUE}; ULONG id = SHChangeNotifyRegister(h, SHCNRF_ShellLevel | SHCNRF_NewDelivery, argv[3] ? SHCNE_ALLEVENTS : SHCNE_RENAMEITEM | SHCNE_RENAMEFOLDER | SHCNE_UPDATEDIR, WM_APP, 1, &en);
+        wprintf(L"  ouvindo %lu\n", id); HANDLE pronto = CreateEventW(nullptr, TRUE, FALSE, L"LabPronto"); SetEvent(pronto); bomba(_wtoi(argv[2]) * 1000);
+        wprintf(L"  ouvi %zu movidos, %d outros\n", achados.size(), outros); SHChangeNotifyDeregister(id); return 0; }
+    if (argv[1] && wstring(argv[1]) == L"usn") {          // "usn arquivo": de onde ele veio, pelo diario do disco, sem ser administrador
+        HANDLE f = CreateFileW(argv[2], FILE_READ_ATTRIBUTES, 7, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr); BY_HANDLE_FILE_INFORMATION i = {}; GetFileInformationByHandle(f, &i); DWORDLONG frn = (DWORDLONG)i.nFileIndexHigh << 32 | i.nFileIndexLow;
+        BYTE bf[1024]; DWORD n = 0; BOOL k = DeviceIoControl(f, FSCTL_READ_FILE_USN_DATA, nullptr, 0, bf, sizeof bf, &n, nullptr); USN u = k ? ((USN_RECORD_V2 *)bf)->Usn : 0; wprintf(L"  usn do arquivo %d %lld (%lu)\n", k, u, k ? 0 : GetLastError()); CloseHandle(f);
+        wchar_t vol[] = L"\\\\.\\C:"; vol[4] = argv[2][0]; HANDLE v = CreateFileW(vol, FILE_TRAVERSE, 7, nullptr, OPEN_EXISTING, 0, nullptr); if (v == INVALID_HANDLE_VALUE) { wprintf(L"  volume %lu\n", GetLastError()); return 0; }
+        USN_JOURNAL_DATA_V0 j = {}; k = DeviceIoControl(v, FSCTL_QUERY_USN_JOURNAL, nullptr, 0, &j, sizeof j, &n, nullptr); wprintf(L"  diario %d (%lu) id %llx proximo %lld\n", k, k ? 0 : GetLastError(), j.UsnJournalID, j.NextUsn);
+        READ_USN_JOURNAL_DATA_V0 r = {}; r.StartUsn = u > 200000 ? u - 200000 : 0; if (r.StartUsn < j.FirstUsn) r.StartUsn = j.FirstUsn; r.StartUsn = r.StartUsn & ~7; r.ReasonMask = 0xffffffff; r.UsnJournalID = j.UsnJournalID; std::vector<BYTE> z(1 << 20);
+        k = DeviceIoControl(v, FSCTL_READ_UNPRIVILEGED_USN_JOURNAL, &r, sizeof r, z.data(), (DWORD)z.size(), &n, nullptr); wprintf(L"  lendo %d (%lu) %lu bytes\n", k, k ? 0 : GetLastError(), n);
+        int q = 0; for (DWORD o = sizeof(USN); k && o < n;) { auto *x = (USN_RECORD_V2 *)(z.data() + o); if (!x->RecordLength) break; ++q; if (x->FileReferenceNumber == frn && (x->Reason & (USN_REASON_RENAME_OLD_NAME | USN_REASON_RENAME_NEW_NAME))) { FILE_ID_DESCRIPTOR d = {sizeof d}; d.FileId.QuadPart = x->ParentFileReferenceNumber; HANDLE pp = OpenFileById(v, &d, FILE_READ_ATTRIBUTES, 7, nullptr, FILE_FLAG_BACKUP_SEMANTICS); wchar_t c[1024] = L"?"; if (pp != INVALID_HANDLE_VALUE) { GetFinalPathNameByHandleW(pp, c, 1024, 0); CloseHandle(pp); } wprintf(L"    <%ls: %ls \\ %.*ls>\n", x->Reason & USN_REASON_RENAME_OLD_NAME ? L"ERA" : L"FICOU", c, x->FileNameLength / 2, (wchar_t *)((BYTE *)x + x->FileNameOffset)); } o += x->RecordLength; }
+        wprintf(L"  %d registros\n", q); return 0; }
+    if (argv[1] && wstring(argv[1]) == L"s") {          // soltar 1, 60 e uma pasta, com outro programa ouvindo
+        wchar_t casa[MAX_PATH]; ExpandEnvironmentStringsW(L"%USERPROFILE%\\labso", casa, MAX_PATH); wstring b = casa, fonte = b + L"\\fonte", para = b + L"\\drive"; for (auto &d : {b, fonte, para, fonte + L"\\pasta", fonte + L"\\pasta\\sub", fonte + L"\\muitos"}) CreateDirectoryW(d.c_str(), nullptr);
+        grava(fonte + L"\\um.txt", "x"); grava(fonte + L"\\shift.txt", "x"); grava(fonte + L"\\pasta\\1.txt", "x"); for (int k = 0; k < 60; ++k) grava(fonte + L"\\muitos\\m" + std::to_wstring(k) + L".txt", "x");
+        wstring cmd = wstring(L"\"") + argv[0] + L"\" ouvir 14" + (argv[2] ? L" tudo" : L""); STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; std::vector<wchar_t> l(cmd.begin(), cmd.end()); l.push_back(0); HANDLE pronto = CreateEventW(nullptr, TRUE, FALSE, L"LabPronto"); ResetEvent(pronto); CreateProcessW(nullptr, l.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi); WaitForSingleObject(pronto, 10000);
+        ver(L"um", para, fonte + L"\\um.txt", true); ver(L"uma pasta", para, fonte + L"\\pasta", true);
+        // 60 de uma vez
+        IShellItem *pasta = nullptr; SHCreateItemFromParsingName((fonte + L"\\muitos").c_str(), nullptr, IID_PPV_ARGS(&pasta)); IEnumShellItems *en = nullptr; pasta->BindToHandler(nullptr, BHID_EnumItems, IID_PPV_ARGS(&en)); std::vector<PIDLIST_ABSOLUTE> ids; IShellItem *x; ULONG n; while (en->Next(1, &x, &n) == S_OK) { PIDLIST_ABSOLUTE z = nullptr; SHGetIDListFromObject(x, &z); ids.push_back(z); x->Release(); }
+        IShellItemArray *ar = nullptr; SHCreateShellItemArrayFromIDLists((UINT)ids.size(), (PCIDLIST_ABSOLUTE_ARRAY)ids.data(), &ar); IDataObject *d = nullptr; ar->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&d));
+        IShellItem *i = nullptr; SHCreateItemFromParsingName(para.c_str(), nullptr, IID_PPV_ARGS(&i)); IShellFolder *f = nullptr; i->BindToHandler(nullptr, BHID_SFObject, IID_PPV_ARGS(&f)); IDropTarget *t = nullptr; f->CreateViewObject(GetDesktopWindow(), IID_IDropTarget, (void **)&t); DWORD e = 7; POINTL p{10, 10}; t->DragEnter(d, MK_LBUTTON, p, &e); e = 7; HRESULT h = t->Drop(d, 0, p, &e); bomba(3000); wprintf(L"%zu de uma vez: hr %08lx\n", ids.size(), h);
+        WaitForSingleObject(pi.hProcess, 30000);
+        STARTUPINFOW s2 = {sizeof s2}; wstring c2 = wstring(L"\"") + argv[0] + L"\" usn \"" + para + L"\\um.txt\""; std::vector<wchar_t> l2(c2.begin(), c2.end()); l2.push_back(0); if (CreateProcessW(nullptr, l2.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &s2, &pi)) WaitForSingleObject(pi.hProcess, 30000);
         return 0; }
     if (argv[1] && wstring(argv[1]) == L"mv") { BOOL k = MoveFileExW(argv[2], argv[3], 0); wprintf(L"    moveu %d (%lu)\n", k, k ? 0 : GetLastError()); return 0; }
     if (argv[1] && wstring(argv[1]) == L"r") {          // o aviso da nuvem quando algo de fora entra
