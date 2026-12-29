@@ -66,7 +66,10 @@ produto da Nextcloud GmbH.
   ignora e o Windows trata como fora da nuvem (sem isso, a pasta e as de cima apareceriam com as setas). A pasta que está só
   na nuvem o recebe quando a de cima tem até 20 delas: o Explorador lê o arquivo ao mostrar a pasta, e isso a abre. A
   Lixeira fica de fora: soltar nela é excluir. Da 1.0.20 à 1.0.24, quem fazia isso era a `PIMDriveExplorer.dll`, mas
-  o Windows 11 26H2 continuava movendo.
+  o Windows 11 26H2 continuava movendo. O Explorador guarda o que leu do `desktop.ini` até ser reiniciado e continuava
+  movendo nas pastas que já tinha mostrado (a 1.0.25): depois de gravar, o programa chama a `SHGetSetFolderCustomSettings`,
+  a única coisa que o faz ler de novo, e uma chamada vale para todas as pastas. A janela que já estava na pasta PIMDrive da
+  lateral só muda quando a pessoa abre outra.
 - **Os dois comandos da Lixeira** ficam na `PIMDriveExplorer.dll` (`src/libsync/vfs/cfapi/explorerext`), que o Explorador
   carrega dentro dele: por isso, só a API do Windows, sem o Qt. As classes são registradas pelo `AppxManifest.xml` do
   pacote; no MSI, fora do pacote, elas não aparecem.

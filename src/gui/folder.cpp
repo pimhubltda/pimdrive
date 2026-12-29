@@ -1701,8 +1701,8 @@ void Folder::lockFixedFolders()
         _itemsToLock.removeDuplicates();
         for (const auto &item : std::as_const(_itemsToLock)) {
             _fixedFolders->lock(item);
-            _copyOnDrop->prepare(item);
         }
+        _copyOnDrop->prepare(_itemsToLock);
     }
 #endif
     _itemsToLock.clear();

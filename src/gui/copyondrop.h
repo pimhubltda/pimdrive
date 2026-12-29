@@ -37,8 +37,8 @@ public:
     /** @brief Every folder that the journal knows. */
     void prepareAll();
 
-    /** @brief One item that changed. Nothing happens when it is not a folder. */
-    void prepare(const QString &relativePath);
+    /** @brief The items that changed. Nothing happens with those that are not folders. */
+    void prepare(const QStringList &relativePaths);
 
     /** @brief A folder that Windows filled when the user opened it, and the folders directly in it. */
     void prepareWithFoldersIn(const QString &relativePath);
@@ -49,10 +49,12 @@ private:
     /** Prepares the folders directly in @p relativePath and returns the ones that are on the computer. */
     QStringList prepareFoldersIn(const QString &relativePath);
     [[nodiscard]] bool isOnlyOnline(const QString &relativePath) const;
+    void tellExplorer();
 
     QString _localPath;
     SyncJournalDb *_journal;
     Vfs *_vfs;
+    bool _isNewForExplorer = false;
 };
 
 }

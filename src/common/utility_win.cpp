@@ -155,7 +155,8 @@ void Utility::setupDesktopIni(const QString &folder, const QString localizedReso
         desktopIni.write("\r\nLocalizedResourceName=");
         desktopIni.write(localizedResourceName.toUtf8());
     }
-    desktopIni.write("\r\n");
+    // What is dropped on the folder is copied, from before Explorer shows it. CopyOnDrop has the other folders.
+    desktopIni.write("\r\nDefaultDropEffect=1\r\n");
     desktopIni.close();
 
     // Set the folder as system and Desktop.ini as hidden+system for explorer to pick it.

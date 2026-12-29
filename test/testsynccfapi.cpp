@@ -1905,28 +1905,6 @@ private Q_SLOTS:
         QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
         const auto date = QFileInfo{absolute(u"Processos/Ana"_s)}.lastModified();
 
-        // What Folder does after the first synchronization.
-        auto copyOnDrop = CopyOnDrop{fakeFolder.localPath(), &fakeFolder.syncJournal(), vfs.data()};
-        copyOnDrop.prepareAll();
-        for (const auto &folder : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Laudos"_s, u"Processos/Bia"_s, u"Muitas"_s}) {
-            QVERIFY2(isReady(folder), qPrintable(folder));
-            QVERIFY2(vfs->isFolderInSync(absolute(folder)), qPrintable(folder));
-        }
-        // To look at many folders in Explorer does not open them, and to drop on the deleted files deletes.
-        QVERIFY(!isReady(u"Muitas/0"_s));
-        QVERIFY(!isReady(u"Lixeira"_s));
-        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
-        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Muitas/0"_s)));
-        QCOMPARE(QFileInfo{absolute(u"Processos/Ana"_s)}.lastModified(), date);
-        const auto desktopIni = vfs->pinState(u"Processos/Ana/desktop.ini"_s);
-        QVERIFY(!desktopIni || *desktopIni == PinState::Excluded);
-        copyOnDrop.prepareAll();
-        QVERIFY(isReady(u"Processos/Ana"_s));
-
-        // It never gets to the server.
-        QVERIFY(fakeFolder.syncOnce());
-        QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Ana/desktop.ini"_s));
-
         // What Explorer does.
         const auto outside = QTemporaryDir{};
         const auto source = QString{outside.path() + u"/Contrato.txt"_s};
@@ -1964,7 +1942,34 @@ private Q_SLOTS:
             QTest::qWait(2000);
             return shown;
         };
+        // Explorer already showed the folders, and it moves.
         QVERIFY(SUCCEEDED(OleInitialize(nullptr)));
+        for (const auto isOpen : {true, false}) {
+            QCOMPARE(drop(u"Processos/Ana"_s, MK_LBUTTON, isOpen, false), DWORD{DROPEFFECT_MOVE});
+        }
+
+        // What Folder does after the first synchronization.
+        auto copyOnDrop = CopyOnDrop{fakeFolder.localPath(), &fakeFolder.syncJournal(), vfs.data()};
+        copyOnDrop.prepareAll();
+        for (const auto &folder : {u"Processos"_s, u"Processos/Ana"_s, u"Processos/Ana/Laudos"_s, u"Processos/Bia"_s, u"Muitas"_s}) {
+            QVERIFY2(isReady(folder), qPrintable(folder));
+            QVERIFY2(vfs->isFolderInSync(absolute(folder)), qPrintable(folder));
+        }
+        // To look at many folders in Explorer does not open them, and to drop on the deleted files deletes.
+        QVERIFY(!isReady(u"Muitas/0"_s));
+        QVERIFY(!isReady(u"Lixeira"_s));
+        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Processos/Bia"_s)));
+        QVERIFY(vfs->isFolderOnlyOnline(absolute(u"Muitas/0"_s)));
+        QCOMPARE(QFileInfo{absolute(u"Processos/Ana"_s)}.lastModified(), date);
+        const auto desktopIni = vfs->pinState(u"Processos/Ana/desktop.ini"_s);
+        QVERIFY(!desktopIni || *desktopIni == PinState::Excluded);
+        copyOnDrop.prepareAll();
+        QVERIFY(isReady(u"Processos/Ana"_s));
+
+        // It never gets to the server.
+        QVERIFY(fakeFolder.syncOnce());
+        QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Ana/desktop.ini"_s));
+
         for (const auto isOpen : {true, false}) {
             QCOMPARE(drop(u"Processos/Ana"_s, MK_LBUTTON, isOpen), DWORD{DROPEFFECT_COPY});
             QVERIFY(QFile::exists(source));
