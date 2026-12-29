@@ -69,9 +69,9 @@ $r = & {
     '== a lateral do Explorador'
     foreach ($h in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace') { foreach ($n in Get-ChildItem $h -ErrorAction SilentlyContinue) {
         $c = $n.PSChildName; if ($c -notmatch '^\{') { continue }; $x = $null; foreach ($q in "HKCU:\Software\Classes\CLSID\$c", "HKLM:\SOFTWARE\Classes\CLSID\$c") { if (-not $x -and (Test-Path "$q\Instance\InitPropertyBag")) { $x = $q } }; if (-not $x) { continue }
-        $destino = [Olhar]::Nome("::$c", 0x80058000); $nome = $raizes[$destino]; if (-not $nome) { $nome = 'outra' }; "  $c $nome, $($h.Substring(0, 4))"
+        $destino = [Olhar]::Nome("::$c", [uint32]2147844096); $nome = $raizes[$destino]; if (-not $nome -and $destino -like '*OneDrive*') { $nome = 'OneDrive (sem registro de nuvem)' }; if (-not $nome) { continue }; "  $c $nome, $($h.Substring(0, 4))"
         foreach ($y in @(Get-Item $x) + @(Get-ChildItem $x -Recurse -ErrorAction SilentlyContinue)) { foreach ($v in $y.GetValueNames()) { if ($v -notmatch 'TargetFolderPath') { "      $($y.Name.Substring($y.Name.IndexOf($c) + $c.Length))\$v = $($y.GetValue($v))" } } }
-        if ($nome -like 'OneDrive*' -or ($env:LAB_TUDO -and $nome -ne 'outra')) { Solta 'da Area de Trabalho, pela lateral' "::$c" $destino $mesa; Solta 'da pasta temporaria, pela lateral' "::$c" $destino $temp }
+        if ($nome -like 'OneDrive*' -or ($env:LAB_TUDO -and $true)) { Solta 'da Area de Trabalho, pela lateral' "::$c" $destino $mesa; Solta 'da pasta temporaria, pela lateral' "::$c" $destino $temp }
     } }
 }
 Start-Sleep 2; foreach ($p in $criados) { if ((Split-Path $p -Leaf) -like 'teste_pimdrive_????????.txt') { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }
