@@ -4,30 +4,18 @@ on:
     branches: [pimdrive-lab]
 jobs:
   lab:
-    runs-on: windows-2025
-    timeout-minutes: 25
+    runs-on: ${{ matrix.so }}
+    strategy: {matrix: {so: [windows-2025, windows-11-arm]}, fail-fast: false}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1, sparse-checkout: lab, sparse-checkout-cone-mode: false}
-      - name: qt
-        shell: cmd
-        run: |
-          pip install -q aqtinstall
-          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\qt --archives qtbase
-      - name: compilar
-        shell: cmd
-        run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
-          call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64
-          cmake -G Ninja -S lab\qt -B b -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=C:\qt\6.8.3\msvc2022_64 && cmake --build b
-      - name: testar como usuario comum
+      - name: script
         shell: powershell
         run: |
-          $env:PATH = "C:\qt\6.8.3\msvc2022_64\bin;$env:PATH"
-          & b\t.exe -o "$env:TEMP\a.txt,txt"; "administrador: $LASTEXITCODE"; Get-Content "$env:TEMP\a.txt" -Encoding utf8
+          powershell -ExecutionPolicy Bypass -File lab\teste_do_pimdrive_2.ps1
           $s = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ }); $c = ConvertTo-SecureString ($s + 'aA1!') -AsPlainText -Force
           New-LocalUser comum -Password $c | Out-Null; Add-LocalGroupMember Users comum -ErrorAction SilentlyContinue
-          $d = 'C:\labcomum'; New-Item -ItemType Directory $d | Out-Null; icacls $d /grant 'comum:(OI)(CI)F' | Out-Null; Copy-Item b\t.exe $d; Copy-Item C:\qt\6.8.3\msvc2022_64\bin\Qt6Core.dll,C:\qt\6.8.3\msvc2022_64\bin\Qt6Test.dll $d
-          Copy-Item (Get-ChildItem "$env:SystemRoot\System32\msvcp140*.dll","$env:SystemRoot\System32\vcruntime140*.dll") $d -ErrorAction SilentlyContinue
-          Start-Process -FilePath "$d\t.exe" -ArgumentList '-o', "$d\r.txt,txt" -Credential (New-Object Management.Automation.PSCredential 'comum', $c) -WorkingDirectory $d -Wait
-          "== usuario comum"; Get-Content "$d\r.txt" -Encoding utf8
+          $d = 'C:\labcomum'; New-Item -ItemType Directory $d | Out-Null; icacls $d /grant 'comum:(OI)(CI)F' | Out-Null; Copy-Item lab\teste_do_pimdrive_2.ps1 $d
+          Start-Process -FilePath powershell.exe -ArgumentList '-ExecutionPolicy','Bypass','-File',"$d\teste_do_pimdrive_2.ps1" -Credential (New-Object Management.Automation.PSCredential 'comum', $c) -WorkingDirectory $d -Wait
+          "== usuario comum"; Get-Content "$d\teste_do_pimdrive_2.txt"
