@@ -2290,6 +2290,8 @@ private Q_SLOTS:
             // The rename after the folder is in the server, and the folder that goes and comes.
             QVERIFY(run(u"ren "_s + native(u"Processos/Nova pasta"_s) + u" Caio"_s));
             QVERIFY(run(u"move "_s + native(u"Processos/Bia"_s) + u" "_s + native(u"Cursos"_s)));
+            // Folder opens a folder that is only online when something is put in it, before the synchronization (OnlineFolderOpener).
+            QVERIFY(run(u"dir "_s + native(u"Cursos"_s)));
             QVERIFY(settle());
             QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Nova pasta"_s));
             QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/Caio"_s));
