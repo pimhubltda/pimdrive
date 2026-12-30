@@ -689,6 +689,7 @@ private Q_SLOTS:
         QCOMPARE(permissions("G", u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
         QCOMPARE(permissions("GCK", u"Processos/Ana"_s), FileSystem::FolderPermissions::Fixed);
         QCOMPARE(permissions("GC", u"Lixeiras"_s), FileSystem::FolderPermissions::Fixed);
+        QCOMPARE(permissions("GK", u"Processos"_s), FileSystem::FolderPermissions::FixedForFolders);
         QCOMPARE(permissions("GCK", u"Lixeira"_s), FileSystem::FolderPermissions::FixedWithRemovableFiles);
         for (const auto *fromServer : {"GDCK", "GNCK", "GVCK", "GDNVCK"}) {
             QCOMPARE(permissions(fromServer, u"Processos/Ana/Minha"_s), FileSystem::FolderPermissions::ReadWrite);

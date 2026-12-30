@@ -10,6 +10,7 @@
 #include "networkjobs.h"
 #include "clientsideencryption.h"
 #include <common/checksums.h>
+#include <common/filesystembase.h>
 #include "foldermetadata.h"
 
 #include <QBuffer>
@@ -266,5 +267,6 @@ private:
 
     std::filesystem::path _parentPath;
     bool _needParentFolderRestorePermissions = false;
+    FileSystem::FolderPermissions _parentFolderPermissions = FileSystem::FolderPermissions::ReadOnly;
 };
 }

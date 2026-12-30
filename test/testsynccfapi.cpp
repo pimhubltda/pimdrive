@@ -2047,7 +2047,7 @@ private Q_SLOTS:
     {
         QTest::addColumn<QString>("part");
         // Each one starts anew, so that a failure in one does not hide the others.
-        for (const auto &part : {"folders of the server", "files of the server", "file given to the user", "files of the user", "changes of the server", "new permissions",
+        for (const auto &part : {"folders of the server", "files of the server", "file given to the user", "files of the user", "changes of the server", "new folders of the user", "new permissions",
                  "changed file of the server", "disconnected"}) {
             QTest::newRow(part) << QString::fromLatin1(part);
         }
@@ -2263,6 +2263,63 @@ private Q_SLOTS:
             QVERIFY(!exists(u"Processos/Ana Souza/Processo"_s));
             QVERIFY(!exists(u"Processos/Bia"_s));
             QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::ReadOnly);
+        }
+
+        if (part == u"new folders of the user"_s) {
+            // In Processos the user creates, renames, moves and deletes folders, and puts no file.
+            allow(u"Processos"_s, u"GK"_s);
+            remote.insert(u"Processos/Tabela.txt"_s, 8);
+            allow(u"Processos/Tabela.txt"_s, u"G"_s);
+            QVERIFY(sync());
+            QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::FixedForFolders);
+            QVERIFY(exists(u"Processos/Tabela.txt"_s));
+            QVERIFY(run(u"mkdir "_s + native(u"Processos/Nova pasta"_s)));
+            QVERIFY(exists(u"Processos/Nova pasta"_s));
+            QVERIFY(run(u"ren "_s + native(u"Processos/Nova pasta"_s) + u" Bia"_s));
+            QVERIFY(exists(u"Processos/Bia"_s));
+            QVERIFY(run(u"echo x > "_s + native(u"Processos/Bia/RG.txt"_s)));
+            QVERIFY(run(u"echo x > "_s + native(u"Processos/solto.txt"_s)));
+            QVERIFY(!exists(u"Processos/solto.txt"_s));
+            QVERIFY(run(u"mkdir "_s + native(u"Processos/Nova pasta"_s)));
+            QVERIFY(settle());
+            QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/Bia/RG.txt"_s));
+            QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/Nova pasta"_s));
+            QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::FixedForFolders);
+            QCOMPARE(permissions(u"Processos/Bia"_s), FileSystem::FolderPermissions::ReadWrite);
+
+            // The rename after the folder is in the server, and the folder that goes and comes.
+            QVERIFY(run(u"ren "_s + native(u"Processos/Nova pasta"_s) + u" Caio"_s));
+            QVERIFY(run(u"move "_s + native(u"Processos/Bia"_s) + u" "_s + native(u"Cursos"_s)));
+            QVERIFY(settle());
+            QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Nova pasta"_s));
+            QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/Caio"_s));
+            QVERIFY(fakeFolder.currentRemoteState().find(u"Cursos/Bia/RG.txt"_s));
+            QVERIFY(run(u"move "_s + native(u"Cursos/Bia"_s) + u" "_s + native(u"Processos"_s)));
+            QVERIFY(run(u"rmdir "_s + native(u"Processos/Caio"_s)));
+            QVERIFY(settle());
+            QVERIFY(fakeFolder.currentRemoteState().find(u"Processos/Bia/RG.txt"_s));
+            QVERIFY(!fakeFolder.currentRemoteState().find(u"Processos/Caio"_s));
+
+            // The folders and the files of the server stay as they are.
+            for (const auto &path : {u"Processos"_s, u"Processos/Ana"_s}) {
+                QVERIFY(run(u"ren "_s + native(path) + u" Outra"_s));
+                QVERIFY2(exists(path), qPrintable(path));
+            }
+            QVERIFY(isFileFixed(u"Processos/Tabela.txt"_s));
+
+            // The client has a process now: the server gives the folder another name, and it becomes one of the server.
+            remote.rename(u"Processos/Bia"_s, u"Processos/Bia Souza"_s);
+            allow(u"Processos/Bia Souza"_s, u"GCK"_s);
+            remote.appendByte(u"Processos/Tabela.txt"_s);
+            remote.insert(u"Processos/Outra.txt"_s, 8);
+            allow(u"Processos/Outra.txt"_s, u"G"_s);
+            QVERIFY(sync());
+            QVERIFY(exists(u"Processos/Outra.txt"_s));
+            QVERIFY(!exists(u"Processos/Bia"_s));
+            QVERIFY(exists(u"Processos/Bia Souza/RG.txt"_s));
+            QCOMPARE(QFileInfo{fakeFolder.localPath() + u"Processos/Tabela.txt"_s}.size(), 9);
+            QCOMPARE(permissions(u"Processos/Bia Souza"_s), FileSystem::FolderPermissions::Fixed);
+            QCOMPARE(permissions(u"Processos"_s), FileSystem::FolderPermissions::FixedForFolders);
         }
 
         if (part == u"new permissions"_s) {

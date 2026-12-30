@@ -40,6 +40,11 @@ produto da Nextcloud GmbH.
   O painel pergunta ao Hub quais arquivos chegaram (`src/gui/tray/onlinefoldernews.*`: um PROPFIND da pasta que mudou,
   uns segundos depois da última mudança, com o `nc:upload_time`, do Hub v1134 em diante). O programa nunca consulta esses
   arquivos no disco (`RecentFile::isInOnlineFolder`): o Windows ficaria esperando por ele mesmo.
+- **A pasta do cliente criada no computador** (30/12/2026: "Deixe o usuário criar a pasta do cliente no PIMDrive >
+  Processos"; Hub v1251 em diante): com as letras `GK`, a pasta aceita pastas e não aceita arquivos
+  (`FileSystem::FolderPermissions::FixedForFolders`); a do servidor dentro dela continua travada. O programa manda a versão
+  do pacote no User-Agent (`PIMDrive/1.0.29`, a `PIMDRIVE_VERSION` do NEXTCLOUD.cmake, que sobe junto com a do pacote), e o
+  Hub só manda o `K` a quem já sabe disso: na versão anterior, o arquivo solto em Processos ficaria só no computador.
 - **A Lixeira no Explorador** (23/12/2026: "a lixeira deve ser acessada pelo explorador e ser capaz de fazer a
   restauração e exclusão"; no lugar do atalho da 1.0.19, que sai sozinho): a pasta `Lixeira` do Hub (v1137 em diante),
   sempre só na nuvem. A sincronização nunca apaga nada dela: o Hub recusa, e o que some da pasta volta. Só um pedido da

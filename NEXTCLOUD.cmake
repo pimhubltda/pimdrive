@@ -18,6 +18,9 @@ else()
     set( APPLICATION_ICON_NAME  "${APPLICATION_SHORTNAME}" )
 endif()
 
+# PIMDrive: a versao do pacote (a mesma da loja), que vai no User-Agent: o Hub sabe o que o app ja faz
+set( PIMDRIVE_VERSION       "1.0.29" )
+
 set( APPLICATION_CONFIG_NAME "${APPLICATION_EXECUTABLE}" )
 set( APPLICATION_DOMAIN     "pimhub.app.br" )
 set( APPLICATION_VENDOR     "PIMHub LTDA" )

@@ -779,7 +779,7 @@ void PropagateDownloadFile::setDeleteExistingFolder(bool enabled)
 void PropagateDownloadFile::done(const SyncFileItem::Status status, const QString &errorString, const ErrorCategory category)
 {
     if (_needParentFolderRestorePermissions) {
-        FileSystem::setFolderPermissions(QString::fromStdWString(_parentPath.wstring()), FileSystem::FolderPermissions::ReadOnly);
+        FileSystem::setFolderPermissions(QString::fromStdWString(_parentPath.wstring()), _parentFolderPermissions);
         Q_EMIT propagator()->touchedFile(QString::fromStdWString(_parentPath.wstring()));
         _needParentFolderRestorePermissions = false;
     }
@@ -806,7 +806,8 @@ void PropagateDownloadFile::makeParentFolderModifiable(const QString &fileName)
         qCWarning(lcPropagateDownload) << "exception when checking parent folder access rights";
     }
 
-    if (FileSystem::isFolderReadOnly(_parentPath)) {
+    if (const auto permissions = FileSystem::permissionsAgainstFiles(_parentPath); permissions != FileSystem::FolderPermissions::ReadWrite) {
+        _parentFolderPermissions = permissions;
         FileSystem::setFolderPermissions(QString::fromStdWString(_parentPath.wstring()), FileSystem::FolderPermissions::ReadWrite);
         Q_EMIT propagator()->touchedFile(QString::fromStdWString(_parentPath.wstring()));
         _needParentFolderRestorePermissions = true;
@@ -1316,7 +1317,7 @@ void PropagateDownloadFile::downloadFinished()
     FileSystem::setFileHidden(filename, false);
 
     if (_needParentFolderRestorePermissions) {
-        FileSystem::setFolderPermissions(QString::fromStdWString(_parentPath.wstring()), FileSystem::FolderPermissions::ReadOnly);
+        FileSystem::setFolderPermissions(QString::fromStdWString(_parentPath.wstring()), _parentFolderPermissions);
         Q_EMIT propagator()->touchedFile(QString::fromStdWString(_parentPath.wstring()));
         _needParentFolderRestorePermissions = false;
     }

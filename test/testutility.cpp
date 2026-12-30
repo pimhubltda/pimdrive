@@ -58,6 +58,8 @@ private Q_SLOTS:
 
         const auto expectedBranding = QByteArray("(").append(expectedName).append(", ");
         QVERIFY(userAgent.contains(expectedBranding));
+        // The Hub knows by it what the program can do.
+        QVERIFY(QRegularExpression(QStringLiteral("PIMDrive/\\d+\\.\\d+\\.\\d+$")).match(QString::fromUtf8(userAgent)).hasMatch());
         QCOMPARE(QString::fromUtf8(userAgent).toUtf8(), userAgent);
     }
 

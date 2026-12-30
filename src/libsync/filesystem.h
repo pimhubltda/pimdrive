@@ -138,6 +138,12 @@ namespace FileSystem {
     bool OWNCLOUDSYNC_EXPORT isFolderReadOnly(const std::filesystem::path &path) noexcept;
 
     /**
+     * PIMHub LTDA: the permissions of a folder in which a file cannot be created, to give them back to it after the
+     * synchronization puts one there: ReadOnly, or on Windows also FixedForFolders. ReadWrite for any other folder.
+     */
+    [[nodiscard]] FileSystem::FolderPermissions OWNCLOUDSYNC_EXPORT permissionsAgainstFiles(const std::filesystem::path &path) noexcept;
+
+    /**
      * PIMHub LTDA: what the user can do with a folder on the computer, from the permissions that the server gives.
      *
      * A folder that can neither be deleted, renamed nor moved is Fixed, also when files can be added to it.

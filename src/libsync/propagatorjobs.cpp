@@ -466,13 +466,13 @@ void PropagateLocalRename::start()
         }
 
         auto targetParentFolderPath = std::filesystem::path{};
-        auto targetParentFolderWasReadOnly = false;
+        auto targetParentFolderPermissions = FileSystem::FolderPermissions::ReadWrite;
         try {
             const auto newDirPath = std::filesystem::path{targetFile.toStdWString()};
             Q_ASSERT(newDirPath.has_parent_path());
             targetParentFolderPath = newDirPath.parent_path();
-            if (FileSystem::isFolderReadOnly(targetParentFolderPath)) {
-                targetParentFolderWasReadOnly = true;
+            targetParentFolderPermissions = FileSystem::permissionsAgainstFiles(targetParentFolderPath);
+            if (targetParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
                 FileSystem::setFolderPermissions(QString::fromStdWString(targetParentFolderPath.wstring()), FileSystem::FolderPermissions::ReadWrite);
                 Q_EMIT propagator()->touchedFile(QString::fromStdWString(targetParentFolderPath.wstring()));
             }
@@ -491,13 +491,13 @@ void PropagateLocalRename::start()
         }
 
         auto originParentFolderPath = std::filesystem::path{};
-        auto originParentFolderWasReadOnly = false;
+        auto originParentFolderPermissions = FileSystem::FolderPermissions::ReadWrite;
         try {
             const auto newDirPath = std::filesystem::path{existingFile.toStdWString()};
             Q_ASSERT(newDirPath.has_parent_path());
             originParentFolderPath = newDirPath.parent_path();
-            if (FileSystem::isFolderReadOnly(originParentFolderPath)) {
-                originParentFolderWasReadOnly = true;
+            originParentFolderPermissions = FileSystem::permissionsAgainstFiles(originParentFolderPath);
+            if (originParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
                 FileSystem::setFolderPermissions(QString::fromStdWString(originParentFolderPath.wstring()), FileSystem::FolderPermissions::ReadWrite);
                 Q_EMIT propagator()->touchedFile(QString::fromStdWString(originParentFolderPath.wstring()));
             }
@@ -515,9 +515,9 @@ void PropagateLocalRename::start()
             qCWarning(lcPropagateLocalRename) << "exception when checking parent folder access rights";
         }
 
-        const auto restoreTargetPermissions = [this] (const auto &parentFolderPath) {
+        const auto restoreTargetPermissions = [this] (const auto &parentFolderPath, const FileSystem::FolderPermissions permissions) {
             try {
-                FileSystem::setFolderPermissions(QString::fromStdWString(parentFolderPath.wstring()), FileSystem::FolderPermissions::ReadOnly);
+                FileSystem::setFolderPermissions(QString::fromStdWString(parentFolderPath.wstring()), permissions);
                 Q_EMIT propagator()->touchedFile(QString::fromStdWString(parentFolderPath.wstring()));
             }
             catch (const std::filesystem::filesystem_error &e)
@@ -539,21 +539,21 @@ void PropagateLocalRename::start()
         Q_EMIT propagator()->touchedFile(existingFile);
         Q_EMIT propagator()->touchedFile(targetFile);
         if (QString renameError; !FileSystem::rename(existingFile, targetFile, &renameError)) {
-            if (targetParentFolderWasReadOnly) {
-                restoreTargetPermissions(targetParentFolderPath);
+            if (targetParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
+                restoreTargetPermissions(targetParentFolderPath, targetParentFolderPermissions);
             }
-            if (originParentFolderWasReadOnly) {
-                restoreTargetPermissions(originParentFolderPath);
+            if (originParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
+                restoreTargetPermissions(originParentFolderPath, originParentFolderPermissions);
             }
             done(SyncFileItem::NormalError, renameError, ErrorCategory::GenericError);
             return;
         }
 
-        if (targetParentFolderWasReadOnly) {
-            restoreTargetPermissions(targetParentFolderPath);
+        if (targetParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
+            restoreTargetPermissions(targetParentFolderPath, targetParentFolderPermissions);
         }
-        if (originParentFolderWasReadOnly) {
-            restoreTargetPermissions(originParentFolderPath);
+        if (originParentFolderPermissions != FileSystem::FolderPermissions::ReadWrite) {
+            restoreTargetPermissions(originParentFolderPath, originParentFolderPermissions);
         }
     }
 

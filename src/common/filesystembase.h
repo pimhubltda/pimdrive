@@ -50,6 +50,8 @@ namespace FileSystem {
         Fixed,
         /** PIMHub LTDA: Fixed, but the read-only files in it can be deleted or moved to another folder. */
         FixedWithRemovableFiles,
+        /** PIMHub LTDA: Fixed, and the user can put folders in it, but no files. */
+        FixedForFolders,
     };
 
     /**

@@ -154,14 +154,15 @@ static QLatin1String platform()
 
 QByteArray Utility::userAgentString()
 {
-    return QStringLiteral("Mozilla/5.0 (%1) mirall/%2 (%3, %4-%5 ClientArchitecture: %6 OsArchitecture: %7)")
+    return QStringLiteral("Mozilla/5.0 (%1) mirall/%2 (%3, %4-%5 ClientArchitecture: %6 OsArchitecture: %7) PIMDrive/%8")
         .arg(platform(),
              QStringLiteral(MIRALL_VERSION_STRING),
              qApp->applicationName(),
              QSysInfo::productType(),
              QSysInfo::kernelVersion(),
              QSysInfo::buildCpuArchitecture(),
-             QSysInfo::currentCpuArchitecture())
+             QSysInfo::currentCpuArchitecture(),
+             QStringLiteral(PIMDRIVE_VERSION))
         .toUtf8();
 }
 

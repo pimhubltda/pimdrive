@@ -653,6 +653,7 @@ bool FileSystem::setFolderPermissions(const QString &path,
         }
         case OCC::FileSystem::FolderPermissions::Fixed:
         case OCC::FileSystem::FolderPermissions::FixedWithRemovableFiles:
+        case OCC::FileSystem::FolderPermissions::FixedForFolders:
         case OCC::FileSystem::FolderPermissions::ReadWrite: {
             qCDebug(lcFileSystem()).nospace() << "ensuring folder is read/writable path=" << path;
 
@@ -747,6 +748,16 @@ bool FileSystem::isFolderReadOnly(const std::filesystem::path &path) noexcept
 #endif
 }
 
+FileSystem::FolderPermissions FileSystem::permissionsAgainstFiles(const std::filesystem::path &path) noexcept
+{
+#ifdef Q_OS_WIN
+    const auto permissions = aclPermission(QString::fromStdWString(path.wstring()));
+    return permissions == FolderPermissions::FixedForFolders || permissions == FolderPermissions::ReadOnly ? permissions : FolderPermissions::ReadWrite;
+#else
+    return isFolderReadOnly(path) ? FolderPermissions::ReadOnly : FolderPermissions::ReadWrite;
+#endif
+}
+
 FileSystem::FolderPermissions FileSystem::folderPermissionsFor(const RemotePermissions &permissions, const QString &relativePath)
 {
     if (permissions.isNull()) {
@@ -760,7 +771,12 @@ FileSystem::FolderPermissions FileSystem::folderPermissionsFor(const RemotePermi
         return FolderPermissions::ReadWrite;
     }
     // The deleted files are read-only, and the user restores one by moving it to another folder.
-    return Constants::isInTrashFolder(relativePath) ? FolderPermissions::FixedWithRemovableFiles : FolderPermissions::Fixed;
+    if (Constants::isInTrashFolder(relativePath)) {
+        return FolderPermissions::FixedWithRemovableFiles;
+    }
+    return permissions.hasPermission(RemotePermissions::CanAddSubDirectories) && !permissions.hasPermission(RemotePermissions::CanAddFile)
+        ? FolderPermissions::FixedForFolders
+        : FolderPermissions::Fixed;
 }
 
 bool FileSystem::isFixedFile(const RemotePermissions &permissions)
@@ -776,7 +792,7 @@ FileSystem::FilePermissionsRestore::FilePermissionsRestore(const QString &path, 
     {
         const auto &stdStrPath = _path.toStdWString();
         const auto fsPath = std::filesystem::path{stdStrPath};
-        _initialPermissions = FileSystem::isFolderReadOnly(fsPath) ? OCC::FileSystem::FolderPermissions::ReadOnly : OCC::FileSystem::FolderPermissions::ReadWrite;
+        _initialPermissions = FileSystem::permissionsAgainstFiles(fsPath);
         if (_initialPermissions != temporaryPermissions) {
             FileSystem::setFolderPermissions(_path, temporaryPermissions);
             _rollbackNeeded = true;

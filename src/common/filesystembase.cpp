@@ -910,10 +910,19 @@ DWORD deniedRights(const FileSystem::FolderPermissions permissions)
         return DELETE | FILE_DELETE_CHILD;
     case FileSystem::FolderPermissions::FixedWithRemovableFiles:
         return DELETE;
+    case FileSystem::FolderPermissions::FixedForFolders:
+        // In a folder, FILE_WRITE_DATA is the right to add a file and FILE_APPEND_DATA the right to add a folder.
+        return DELETE | FILE_DELETE_CHILD | FILE_WRITE_DATA;
     case FileSystem::FolderPermissions::ReadWrite:
         break;
     }
     return 0;
+}
+
+bool isFixed(const FileSystem::FolderPermissions permissions)
+{
+    return permissions == FileSystem::FolderPermissions::Fixed || permissions == FileSystem::FolderPermissions::FixedWithRemovableFiles
+        || permissions == FileSystem::FolderPermissions::FixedForFolders;
 }
 
 /** The SID of the current session of the user in Windows, in the memory of @p buffer. nullptr when there is none. */
@@ -971,7 +980,7 @@ FileSystem::FolderPermissions FileSystem::aclPermission(const QString &unsafePat
         }
     }
     if (denied & FILE_WRITE_DATA) {
-        return FolderPermissions::ReadOnly;
+        return denied & FILE_APPEND_DATA ? FolderPermissions::ReadOnly : FolderPermissions::FixedForFolders;
     }
     if (denied & FILE_DELETE_CHILD) {
         return FolderPermissions::Fixed;
@@ -981,7 +990,7 @@ FileSystem::FolderPermissions FileSystem::aclPermission(const QString &unsafePat
 
 void FileSystem::unlockFixed(const QString &path)
 {
-    if (const auto permissions = aclPermission(path); permissions == FolderPermissions::Fixed || permissions == FolderPermissions::FixedWithRemovableFiles) {
+    if (isFixed(aclPermission(path))) {
         setAclPermission(path, FolderPermissions::ReadWrite);
     }
 }
@@ -990,14 +999,14 @@ FileSystem::FixedFolderUnlocker::FixedFolderUnlocker(const QString &path)
     : _path(path)
     , _permissions(aclPermission(path))
 {
-    if (_permissions == FolderPermissions::Fixed) {
+    if (_permissions == FolderPermissions::Fixed || _permissions == FolderPermissions::FixedForFolders) {
         setAclPermission(_path, FolderPermissions::ReadWrite);
     }
 }
 
 FileSystem::FixedFolderUnlocker::~FixedFolderUnlocker()
 {
-    if (_permissions == FolderPermissions::Fixed) {
+    if (_permissions == FolderPermissions::Fixed || _permissions == FolderPermissions::FixedForFolders) {
         setAclPermission(_path, _permissions);
     }
 }
@@ -1049,7 +1058,7 @@ bool FileSystem::setAclPermission(const QString &unsafePath, FolderPermissions p
     // PIMHub LTDA: a folder that the user cannot delete must not stay so when the program is gone. The lock ends with the
     // session of the user in Windows, and the program locks again when it starts.
     auto sessionBuffer = std::vector<std::byte>{};
-    const auto sessionSid = permissions == FolderPermissions::Fixed || permissions == FolderPermissions::FixedWithRemovableFiles ? sidOfSession(sessionBuffer) : nullptr;
+    const auto sessionSid = isFixed(permissions) ? sidOfSession(sessionBuffer) : nullptr;
 
     {
         PSID sidUnmanaged = nullptr;
