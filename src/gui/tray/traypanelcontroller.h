@@ -64,6 +64,9 @@ public:
      */
     [[nodiscard]] static std::optional<std::pair<QString, RecentFile::Kind>> recentFileOf(const SyncFileItem &item);
 
+    /** @brief The first page of the site for who is signed in. */
+    [[nodiscard]] static QUrl hubUrl(const QUrl &server);
+
     /** @brief The page of the site with the files deleted in the last days. */
     [[nodiscard]] static QUrl trashUrl(const QUrl &server);
 

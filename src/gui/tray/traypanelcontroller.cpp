@@ -141,6 +141,11 @@ std::optional<std::pair<QString, RecentFile::Kind>> TrayPanelController::recentF
     return std::make_pair(item.destination(), *kind);
 }
 
+QUrl TrayPanelController::hubUrl(const QUrl &server)
+{
+    return Utility::concatUrlPath(server, QStringLiteral("/painel/"));
+}
+
 QUrl TrayPanelController::trashUrl(const QUrl &server)
 {
     return Utility::concatUrlPath(server, QStringLiteral("/painel/pimdrive/"), QUrlQuery{QStringLiteral("pasta=lixeira")});
@@ -291,7 +296,8 @@ void TrayPanelController::connectPanel()
     connect(_panel, &TrayPanel::openServerRequested, this, [this] {
         _panel->close();
         if (_user) {
-            _user->openServer();
+            // The address of the server alone is the public page of the site.
+            Utility::openBrowser(hubUrl(_user->accountState()->account()->url()));
         }
     });
     connect(_panel, &TrayPanel::openTrashRequested, this, [this] {

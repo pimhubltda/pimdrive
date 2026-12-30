@@ -106,6 +106,13 @@ private Q_SLOTS:
         QCOMPARE(TrayPanelController::trashPath({first, second}), QString{second + QStringLiteral("Lixeira")});
     }
 
+    void theHubOpensOnThePageOfWhoIsSignedIn()
+    {
+        const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/")};
+        QCOMPARE(TrayPanelController::hubUrl(QUrl{QStringLiteral("https://pimhub.app.br")}), expected);
+        QCOMPARE(TrayPanelController::hubUrl(QUrl{QStringLiteral("https://pimhub.app.br/")}), expected);
+    }
+
     void theTrashIsAlsoAPageOfTheSite()
     {
         const auto expected = QUrl{QStringLiteral("https://pimhub.app.br/painel/pimdrive/?pasta=lixeira")};
